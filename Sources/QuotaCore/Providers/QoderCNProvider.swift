@@ -37,8 +37,8 @@ public struct QoderCNProvider: QuotaProvider {
         let token = Self.accessToken()
         let directory = Self.configDirectory()
         return try await Task.detached(priority: .utility) {
-            let usage = try Self.readCredits(executable: executable, accessToken: token)
-            var snapshot = try Self.snapshot(from: usage)
+            let (usage, account) = try Self.readUsage(executable: executable, accessToken: token)
+            var snapshot = try Self.snapshot(from: usage, account: account)
             let local = Self.localTokens(in: directory.appendingPathComponent("projects"), asOf: snapshot.fetchedAt)
             snapshot.windows.append(Self.tokenWindow(local))
             return snapshot
@@ -75,6 +75,7 @@ public struct QoderCNProvider: QuotaProvider {
     // MARK: - Account credits
 
     struct AccountUsage: Decodable {
+        let userId: String?
         let userType: String?
         let totalUsagePercentage: Double?
         let isQuotaExceeded: Bool?
@@ -83,6 +84,20 @@ public struct QoderCNProvider: QuotaProvider {
         let addOnQuota: Bucket?
         let orgResourcePackage: Bucket?
         let dedicatedResourcePackages: [Bucket]?
+    }
+
+    struct AccountInfo: Decodable {
+        let userId: String?
+        let email: String?
+        let name: String?
+
+        func label(for usageUserID: String?) -> String? {
+            if let usageUserID = ProviderJSON.string(usageUserID),
+               let userID = ProviderJSON.string(userId), usageUserID != userID {
+                return nil
+            }
+            return ProviderJSON.string(email) ?? ProviderJSON.string(name)
+        }
     }
 
     struct Bucket: Decodable {
@@ -132,7 +147,7 @@ public struct QoderCNProvider: QuotaProvider {
         }
     }
 
-    static func snapshot(from usage: AccountUsage) throws -> UsageSnapshot {
+    static func snapshot(from usage: AccountUsage, account: AccountInfo? = nil) throws -> UsageSnapshot {
         let subscriptionExpiry = Dates.parseEpoch(usage.expiresAt)
         var planWindow = usage.userQuota?.window(L10n.t("Plan Credits", "套餐 Credits"))
         if planWindow?.expiresAt == subscriptionExpiry { planWindow?.expiresAt = nil }
@@ -167,7 +182,8 @@ public struct QoderCNProvider: QuotaProvider {
         }
         guard !windows.isEmpty else { throw usageUnavailable }
         let plan = usage.userType?.split(separator: "_").map { $0.capitalized }.joined(separator: " ")
-        return UsageSnapshot(planName: plan?.isEmpty == false ? plan : nil, windows: windows, source: source)
+        return UsageSnapshot(planName: plan?.isEmpty == false ? plan : nil,
+                             account: account?.label(for: usage.userId), windows: windows, source: source)
     }
 
     private static var usageUnavailable: ProviderError {
@@ -193,6 +209,7 @@ public struct QoderCNProvider: QuotaProvider {
 
     private struct Payload: Decodable {
         let usage: AccountUsage?
+        let account: AccountInfo?
     }
 
     private struct Frame: Decodable {
@@ -200,7 +217,7 @@ public struct QoderCNProvider: QuotaProvider {
         let response: Reply?
     }
 
-    private static func readCredits(executable: String, accessToken: String?) throws -> AccountUsage {
+    private static func readUsage(executable: String, accessToken: String?) throws -> (AccountUsage, AccountInfo?) {
         // This is the SDK daemon's account-level getUsageInfo command. It
         // requires neither an agent session nor a user message.
         let process = Process()
@@ -284,7 +301,7 @@ public struct QoderCNProvider: QuotaProvider {
         }
 
         let reply = try request("get_usage_info")
-        _ = try? request("shutdown", until: .now() + .milliseconds(500))
+        defer { _ = try? request("shutdown", until: .now() + .milliseconds(500)) }
         guard reply.subtype == "success" else {
             switch reply.code {
             case "AUTH_REQUIRED", "DAEMON_AUTH_REQUIRED", "AUTH_UNAUTHORIZED":
@@ -296,7 +313,10 @@ public struct QoderCNProvider: QuotaProvider {
             }
         }
         guard let usage = reply.response?.usage else { throw usageUnavailable }
-        return usage
+        // Keep the quota reading if this CLI cannot provide account details.
+        let identity = try? request("account_info", until: min(deadline, .now() + .seconds(1)))
+        let account = identity?.subtype == "success" ? identity?.response?.account : nil
+        return (usage, account)
     }
 
     // MARK: - Local tokens

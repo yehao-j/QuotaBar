@@ -3,6 +3,24 @@ import XCTest
 @testable import QuotaCore
 
 final class QoderCNProviderTests: XCTestCase {
+    func testSnapshotIdentifiesTheAccountForItsCredits() throws {
+        let usage = try decode(#"{"userId":"current","totalUsagePercentage":30}"#)
+        let decoder = JSONDecoder()
+        let profile = try decoder.decode(QoderCNProvider.AccountInfo.self,
+            from: Data(#"{"userId":"current","email":" pat@example.com ","name":"Pat"}"#.utf8))
+        let nameOnly = try decoder.decode(QoderCNProvider.AccountInfo.self,
+            from: Data(#"{"userId":"current","email":" ","name":"Pat"}"#.utf8))
+        let other = try decoder.decode(QoderCNProvider.AccountInfo.self,
+            from: Data(#"{"userId":"other","email":"other@example.com"}"#.utf8))
+
+        XCTAssertEqual(try QoderCNProvider.snapshot(from: usage, account: profile).account, "pat@example.com")
+        XCTAssertEqual(try QoderCNProvider.snapshot(from: usage, account: nameOnly).account, "Pat")
+        XCTAssertNil(try QoderCNProvider.snapshot(from: usage, account: other).account)
+        let anonymous = try QoderCNProvider.snapshot(from: usage)
+        XCTAssertNil(anonymous.account)
+        XCTAssertEqual(anonymous.headlinePercent, 30)
+    }
+
     func testCreditsKeepTheAccountsSeparateAndUseActualBucketCounts() throws {
         let usage = try decode("""
         {
