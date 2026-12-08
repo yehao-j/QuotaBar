@@ -774,6 +774,7 @@ public enum ProviderRegistry {
         case .openrouter: OpenRouterProvider()
         case .mimo: MiMoProvider()
         case .qoder: QoderProvider()
+        case .qoderCN: QoderCNProvider()
         case .windsurf: WindsurfProvider()
         case .kiro: KiroProvider()
         case .claudePlatform: ClaudePlatformProvider()

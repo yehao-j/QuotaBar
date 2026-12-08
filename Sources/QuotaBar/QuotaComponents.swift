@@ -181,7 +181,13 @@ struct QuotaRowView: View {
     var body: some View {
         let picked = store.pickedHeadlineWindow(for: id, on: place) == window.id
         Group {
-            if compact { compactLine } else { regularRows }
+            if id == .qoderCN, used == nil {
+                detailLine
+            } else if compact {
+                compactLine
+            } else {
+                regularRows
+            }
         }
         .modifier(ResetFlash(active: store.justReset(id, window: window.id), color: id.accent))
         .padding(.horizontal, 6)
@@ -199,6 +205,20 @@ struct QuotaRowView: View {
                 store.setHeadlineWindow(picked ? nil : window.id, for: id, on: place)
             }
         }
+    }
+
+    private var detailLine: some View {
+        HStack(spacing: Design.space2) {
+            Text(window.displayName)
+                .fontWeight(.medium)
+                .foregroundStyle(ink)
+            Spacer(minLength: 0)
+            Text(window.expiryText ?? window.detail ?? "—")
+                .monospacedDigit()
+                .foregroundStyle(ink.opacity(0.65))
+        }
+        .font(.system(size: compact ? 10.5 : 11))
+        .help(window.note ?? window.displayName)
     }
 
     /// Compact density: the whole window on one line — name, bar, figure,
@@ -222,8 +242,12 @@ struct QuotaRowView: View {
             }
             compactFigure
                 .frame(width: 34, alignment: .trailing)
-            compactReset
-                .frame(width: 50, alignment: .trailing)
+            if let expiry = window.expiryLabel {
+                expiryCaption(expiry, size: 10)
+            } else {
+                compactReset
+                    .frame(width: 50, alignment: .trailing)
+            }
         }
     }
 
@@ -298,6 +322,9 @@ struct QuotaRowView: View {
                 } else {
                     paceNote
                 }
+                if let expiry = window.expiryLabel {
+                    expiryCaption(expiry, size: 11)
+                }
             }
             meter
             HStack {
@@ -309,6 +336,16 @@ struct QuotaRowView: View {
     }
 
     // MARK: Pieces
+
+    private func expiryCaption(_ text: String, size: CGFloat) -> some View {
+        Text(text)
+            .font(.system(size: size))
+            .monospacedDigit()
+            .foregroundStyle(ink.opacity(0.65))
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .help(window.note.map { "\($0) · \(text)" } ?? text)
+    }
 
     @ViewBuilder
     private var paceNote: some View {

@@ -304,7 +304,7 @@ final class Coordinators {
         status.start(store: store)
         store.onResets = { [weak self, weak store] events, before in
             guard let self, let store else { return }
-            self.status.playReset(from: before)
+            if let event = events.first { self.status.playReset(for: event.provider, from: before) }
             // Both, when both are on: each plays the resets of the
             // providers it shows.
             if store.showsIsland { self.island.playReset(events, store: store) }
@@ -325,9 +325,7 @@ final class Coordinators {
         }
     }
 
-    /// The island and the dock follow their own switches and can be on
-    /// together; the menu-bar item stays regardless, as the settings entry
-    /// point.
+    /// The island and the dock follow their own switches and can be on together.
     private var privacyMasked = false
     private var experienceRevision = -1
 

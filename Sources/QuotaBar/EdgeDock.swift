@@ -805,8 +805,8 @@ struct EdgeDockView: View {
     }
 
     /// The reading the folded handle fills and flashes on: the provider
-    /// picked in the dock (the green dot) when it is on the dock, as the menu
-    /// bar follows it too; with none picked, the worst of the dock's own
+    /// picked in the dock (the green dot) when it is on the dock; with no
+    /// selection, the worst of the dock's own
     /// providers. Taking the worst regardless of the pick drew a full red,
     /// flashing handle for a nearly spent Cursor while Antigravity, the pick,
     /// had plenty left.

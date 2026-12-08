@@ -30,7 +30,8 @@ extension ResetCredits: Codable {
 
 extension UsageWindow: Codable {
     private enum CodingKeys: String, CodingKey {
-        case id, title, usedPercent, detail, resetsAt, isActive, windowSeconds, scope, label, note, inUse, extra, credit
+        case id, title, usedPercent, detail, resetsAt, expiresAt, isActive, windowSeconds, scope, label, note, inUse, extra, credit
+        case showsExpiryAsRefresh
     }
 
     public init(from decoder: Decoder) throws {
@@ -45,8 +46,10 @@ extension UsageWindow: Codable {
             scope: try c.decodeIfPresent(String.self, forKey: .scope),
             label: try c.decodeIfPresent(String.self, forKey: .label),
             note: try c.decodeIfPresent(String.self, forKey: .note),
-            inUse: (try? c.decodeIfPresent(Bool.self, forKey: .inUse)) ?? false)
+            inUse: (try? c.decodeIfPresent(Bool.self, forKey: .inUse)) ?? false,
+            expiresAt: try? c.decodeIfPresent(Date.self, forKey: .expiresAt))
         if let id = try c.decodeIfPresent(String.self, forKey: .id) { self.id = id }
+        showsExpiryAsRefresh = (try? c.decodeIfPresent(Bool.self, forKey: .showsExpiryAsRefresh)) ?? false
         extra = (try? c.decodeIfPresent(Bool.self, forKey: .extra)) ?? false
         credit = try? c.decodeIfPresent(CreditAmount.self, forKey: .credit)
     }
@@ -58,6 +61,8 @@ extension UsageWindow: Codable {
         try c.encodeIfPresent(usedPercent, forKey: .usedPercent)
         try c.encodeIfPresent(detail, forKey: .detail)
         try c.encodeIfPresent(resetsAt, forKey: .resetsAt)
+        try c.encodeIfPresent(expiresAt, forKey: .expiresAt)
+        if showsExpiryAsRefresh { try c.encode(true, forKey: .showsExpiryAsRefresh) }
         try c.encode(isActive, forKey: .isActive)
         try c.encodeIfPresent(windowSeconds, forKey: .windowSeconds)
         try c.encodeIfPresent(scope, forKey: .scope)

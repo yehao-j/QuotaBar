@@ -1,25 +1,70 @@
 import AppKit
+import CoreText
 import SwiftUI
 import QuotaCore
 
 /// Renders the dynamic menu-bar icon in the user-selected style.
 /// Template (monochrome) normally; tinted orange/red while an alert is active.
 enum MenuBarIcon {
-    /// `percent` is always the *used* figure — the alert level is derived from
-    /// it upstream. `mode` decides whether the glyph fills with that or with
-    /// what is left; the tint is unaffected either way.
-    /// Convenience for callers with a single figure (previews, settings).
-    /// The app's own mark — the three bars off the icon, without the green
-    /// tile — as a template, so the bar draws it in its own ink, white on
-    /// dark and black on light, the way every system item is drawn.
-    /// openusage's text strip: each provider's mark and its figure, drawn
-    /// as a template so the menu bar inks it for light and dark.
+    static let providerSpacing: CGFloat = 11
+    private static let logoUsageSpacing: CGFloat = 8
+    private static let showsProviderBackground = false
+    private static let badgeSize: CGFloat = 16
+
+    @MainActor
+    static func group(_ images: [NSImage], for button: NSStatusBarButton) -> NSImage? {
+        guard let first = images.first else { return nil }
+        guard images.count > 1 else { return first }
+        let height = images.map(\.size.height).max() ?? first.size.height
+        let width = images.reduce(0) { $0 + $1.size.width } + CGFloat(images.count - 1) * providerSpacing
+        let allTemplate = images.allSatisfy(\.isTemplate)
+        let group = NSImage(size: NSSize(width: width, height: height), flipped: false) { [weak button] _ in
+            let dark = button?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            let ink = dark ? NSColor.white : NSColor.black
+            var x: CGFloat = 0
+            for (index, image) in images.enumerated() {
+                if index > 0 {
+                    let divider = NSRect(x: x + (providerSpacing - 1) / 2, y: (height - 10) / 2, width: 1, height: 10)
+                    (allTemplate ? NSColor.black : ink).withAlphaComponent(0.20).setFill()
+                    NSBezierPath(roundedRect: divider, xRadius: 0.5, yRadius: 0.5).fill()
+                    x += providerSpacing
+                }
+                let rect = NSRect(x: x, y: (height - image.size.height) / 2, width: image.size.width, height: image.size.height)
+                image.draw(in: rect)
+                if !allTemplate, image.isTemplate {
+                    ink.setFill()
+                    rect.fill(using: .sourceIn)
+                }
+                x += image.size.width
+            }
+            return true
+        }
+        group.isTemplate = allTemplate
+        group.cacheMode = .never
+        return group
+    }
+
+    static func withProviderBackground(_ image: NSImage) -> NSImage {
+        guard showsProviderBackground else { return image }
+        let isTemplate = image.isTemplate
+        let fill = isTemplate ? NSColor.black.withAlphaComponent(0.12) : NSColor(white: 0.6, alpha: 0.20)
+        let composite = NSImage(size: image.size, flipped: false) { bounds in
+            fill.setFill()
+            NSBezierPath(roundedRect: bounds, xRadius: 4, yRadius: 4).fill()
+            image.draw(in: bounds)
+            return true
+        }
+        composite.isTemplate = isTemplate
+        return composite
+    }
+
+    /// Marks and figures drawn as a template for light and dark menu bars.
     @MainActor
     static func strip(_ items: [(id: ProviderID, percent: Double?)]) -> NSImage? {
         guard !items.isEmpty else { return nil }
         let view = HStack(spacing: 7) {
             ForEach(items, id: \.id) { item in
-                HStack(spacing: 3) {
+                HStack(spacing: logoUsageSpacing) {
                     ProviderGlyph(id: item.id, size: 13, tint: .black)
                     Text(item.percent.map(QuotaFormat.percent) ?? "—")
                         .font(.system(size: 12, weight: .semibold))
@@ -30,6 +75,64 @@ enum MenuBarIcon {
         }
         .padding(.horizontal, 1)
         .frame(height: 18)
+        return template(view)
+    }
+
+    @MainActor
+    static func providerMark(_ id: ProviderID) -> NSImage {
+        if let badge = providerBadges[id] { return badge }
+        let mark = template(ProviderGlyph(id: id, size: 10, tint: .black)) ?? appMark()
+        let size = NSSize(width: badgeSize, height: badgeSize)
+        let badge = NSImage(size: size, flipped: false) { bounds in
+            NSColor.black.withAlphaComponent(0.3).setFill()
+            NSBezierPath(roundedRect: bounds, xRadius: 4, yRadius: 4).fill()
+            mark.draw(in: bounds.insetBy(dx: 3, dy: 3))
+            return true
+        }
+        badge.isTemplate = true
+        providerBadges[id] = badge
+        return badge
+    }
+
+    @MainActor private static var providerBadges: [ProviderID: NSImage] = [:]
+
+    @MainActor
+    static func providerMeter(
+        mark: ProviderID?, reading: MeterReading, style: MenuBarStyle, level: AlertLevel = .none, mode: MeterMode
+    ) -> NSImage {
+        let meter = render(reading: reading, style: style, level: level, mode: mode)
+        return addingMark(mark, to: meter, tint: level.hex.map { NSColor(hex: $0) })
+    }
+
+    @MainActor
+    static func providerFigure(_ percent: Double?, mark: ProviderID?) -> NSImage {
+        let figure = renderPercent(percent, ink: .black, placeholder: "—")
+        figure.isTemplate = true
+        return addingMark(mark, to: figure)
+    }
+
+    @MainActor
+    private static func addingMark(_ id: ProviderID?, to content: NSImage, tint: NSColor? = nil) -> NSImage {
+        guard let id else { return content }
+        let badge = providerMark(id)
+        let meterX = badge.size.width + logoUsageSpacing
+        let size = NSSize(width: meterX + content.size.width, height: content.size.height)
+        let image = NSImage(size: size, flipped: false) { _ in
+            let badgeRect = NSRect(origin: NSPoint(x: 0, y: (size.height - badge.size.height) / 2), size: badge.size)
+            badge.draw(in: badgeRect)
+            if let tint {
+                tint.setFill()
+                badgeRect.fill(using: .sourceIn)
+            }
+            content.draw(at: NSPoint(x: meterX, y: 0), from: .zero, operation: .sourceOver, fraction: 1)
+            return true
+        }
+        image.isTemplate = content.isTemplate
+        return image
+    }
+
+    @MainActor
+    private static func template(_ view: some View) -> NSImage? {
         let renderer = ImageRenderer(content: view)
         renderer.scale = 2
         guard let cgImage = renderer.cgImage else { return nil }
@@ -124,17 +227,18 @@ enum MenuBarIcon {
     // MARK: 横向 — capsule track filled left to right
 
     private static func renderBar(_ percent: Double?, ink: NSColor, track: NSColor) -> NSImage {
-        NSImage(size: NSSize(width: 22, height: 22), flipped: false) { _ in
+        let width: CGFloat = 16
+        return NSImage(size: NSSize(width: width, height: 22), flipped: false) { _ in
             let trackPath = NSBezierPath(
-                roundedRect: NSRect(x: 3, y: 9, width: 16, height: 5),
+                roundedRect: NSRect(x: 0, y: 9, width: width, height: 5),
                 xRadius: 2.5, yRadius: 2.5)
             track.setFill()
             trackPath.fill()
 
             guard let percent else { return true }
-            let fillWidth = max(2, 16 * fraction(percent))
+            let fillWidth = max(2, width * fraction(percent))
             let fill = NSBezierPath(
-                roundedRect: NSRect(x: 3, y: 9, width: min(fillWidth, 16), height: 5),
+                roundedRect: NSRect(x: 0, y: 9, width: fillWidth, height: 5),
                 xRadius: 2.5, yRadius: 2.5)
             ink.setFill()
             fill.fill()
@@ -145,13 +249,15 @@ enum MenuBarIcon {
     // MARK: 圆形 — activity ring starting at 12 o'clock
 
     private static func renderRing(_ percent: Double?, ink: NSColor, track: NSColor) -> NSImage {
-        NSImage(size: NSSize(width: 22, height: 22), flipped: false) { _ in
-            let center = NSPoint(x: 11, y: 11)
-            let radius: CGFloat = 7.5
+        let radius: CGFloat = 7.5
+        let lineWidth: CGFloat = 3
+        let width = 2 * radius + lineWidth
+        return NSImage(size: NSSize(width: width, height: 22), flipped: false) { _ in
+            let center = NSPoint(x: width / 2, y: 11)
 
             let trackPath = NSBezierPath()
             trackPath.appendArc(withCenter: center, radius: radius, startAngle: 0, endAngle: 360)
-            trackPath.lineWidth = 3
+            trackPath.lineWidth = lineWidth
             track.setStroke()
             trackPath.stroke()
 
@@ -162,7 +268,7 @@ enum MenuBarIcon {
             arc.appendArc(
                 withCenter: center, radius: radius,
                 startAngle: 90, endAngle: 90 - sweep, clockwise: true)
-            arc.lineWidth = 3
+            arc.lineWidth = lineWidth
             arc.lineCapStyle = .round
             ink.setStroke()
             arc.stroke()
@@ -173,12 +279,12 @@ enum MenuBarIcon {
     // MARK: 柱形 — four ascending columns, lit left to right (25% each)
 
     private static func renderColumns(_ percent: Double?, ink: NSColor, track: NSColor) -> NSImage {
-        NSImage(size: NSSize(width: 22, height: 22), flipped: false) { _ in
-            let heights: [CGFloat] = [7, 10, 13, 16]
-            let barWidth: CGFloat = 3.2
-            let spacing: CGFloat = 1.4
-            let totalWidth = barWidth * 4 + spacing * 3
-            var x = (22 - totalWidth) / 2
+        let heights: [CGFloat] = [7, 10, 13, 16]
+        let barWidth: CGFloat = 3.2
+        let spacing: CGFloat = 1.4
+        let width = barWidth * CGFloat(heights.count) + spacing * CGFloat(heights.count - 1)
+        return NSImage(size: NSSize(width: width, height: 22), flipped: false) { _ in
+            var x: CGFloat = 0
 
             let lit: Int
             if let percent {
@@ -193,7 +299,7 @@ enum MenuBarIcon {
                     ink.setFill()
                     NSBezierPath(roundedRect: rect, xRadius: 1.6, yRadius: 1.6).fill()
                 } else {
-                    strokeCell(NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5),
+                    strokeCell(NSBezierPath(roundedRect: rect.insetBy(dx: 0.7, dy: 0.5),
                                             xRadius: 1.3, yRadius: 1.3), ink)
                 }
                 x += barWidth + spacing
@@ -222,7 +328,7 @@ enum MenuBarIcon {
         let cellWidth: CGFloat = 4.2
         let gap: CGFloat = 1.6
         let totalWidth = cellWidth * CGFloat(count) + gap * CGFloat(count - 1)
-        let size = NSSize(width: totalWidth + 4, height: 22)
+        let size = NSSize(width: totalWidth, height: 22)
 
         let rows: [Double?] = reading.hasBothHorizons
             ? [reading.short, reading.long]
@@ -236,14 +342,14 @@ enum MenuBarIcon {
 
             for value in rows {
                 let lit = steps(value.map { mode.shownPercent(fromUsed: $0) }, of: count)
-                var x = (size.width - totalWidth) / 2
+                var x: CGFloat = 0
                 for index in 0..<count {
                     let rect = NSRect(x: x, y: y, width: cellWidth, height: rowHeight)
                     if index < lit {
                         ink.setFill()
                         NSBezierPath(roundedRect: rect, xRadius: 1.1, yRadius: 1.1).fill()
                     } else {
-                        strokeCell(NSBezierPath(roundedRect: rect.insetBy(dx: 0.6, dy: 0.6),
+                        strokeCell(NSBezierPath(roundedRect: rect.insetBy(dx: 0.7, dy: 0.6),
                                                 xRadius: 0.9, yRadius: 0.9), ink)
                     }
                     x += cellWidth + gap
@@ -264,7 +370,7 @@ enum MenuBarIcon {
         mode: MeterMode) -> NSImage
     {
         let width: CGFloat = 17
-        let size = NSSize(width: width + 5, height: 22)
+        let size = NSSize(width: width, height: 22)
         let rows: [Double?] = reading.hasBothHorizons
             ? [reading.short, reading.long]
             : [reading.headline]
@@ -274,11 +380,10 @@ enum MenuBarIcon {
             let rowGap: CGFloat = 3
             let block = rowHeight * CGFloat(rows.count) + rowGap * CGFloat(rows.count - 1)
             var y = (22 - block) / 2 + block - rowHeight
-            let x = (size.width - width) / 2
             let radius = rowHeight / 2
 
             for value in rows {
-                let full = NSRect(x: x, y: y, width: width, height: rowHeight)
+                let full = NSRect(x: 0, y: y, width: width, height: rowHeight)
                 track.setFill()
                 NSBezierPath(roundedRect: full, xRadius: radius, yRadius: radius).fill()
 
@@ -288,7 +393,7 @@ enum MenuBarIcon {
                     // Below a full cap width the rounded rect degenerates, so
                     // anything non-zero draws at least a dot.
                     if filled > 0.5 {
-                        let rect = NSRect(x: x, y: y, width: max(filled, rowHeight), height: rowHeight)
+                        let rect = NSRect(x: 0, y: y, width: max(filled, rowHeight), height: rowHeight)
                         ink.setFill()
                         NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
                     }
@@ -317,9 +422,9 @@ enum MenuBarIcon {
         let cellWidth: CGFloat = 4.2
         let gap: CGFloat = 1.6
         let totalWidth = cellWidth * CGFloat(count) + gap * CGFloat(count - 1)
-        let size = NSSize(width: totalWidth + 4, height: 22)
+        let size = NSSize(width: totalWidth, height: 22)
         return NSImage(size: size, flipped: false) { _ in
-            var x = (size.width - totalWidth) / 2
+            var x: CGFloat = 0
             let lit = steps(percent, of: count)
             for index in 0..<count {
                 let rect = NSRect(x: x, y: 7.5, width: cellWidth, height: 8)
@@ -327,7 +432,7 @@ enum MenuBarIcon {
                     ink.setFill()
                     NSBezierPath(roundedRect: rect, xRadius: 1.2, yRadius: 1.2).fill()
                 } else {
-                    strokeCell(NSBezierPath(roundedRect: rect.insetBy(dx: 0.6, dy: 0.6),
+                    strokeCell(NSBezierPath(roundedRect: rect.insetBy(dx: 0.7, dy: 0.6),
                                             xRadius: 1, yRadius: 1), ink)
                 }
                 x += cellWidth + gap
@@ -339,19 +444,18 @@ enum MenuBarIcon {
     // MARK: 九宫格 — 3x3, fills bottom row first
 
     private static func renderGrid(_ percent: Double?, ink: NSColor, track: NSColor) -> NSImage {
-        NSImage(size: NSSize(width: 22, height: 22), flipped: false) { _ in
-            let cell: CGFloat = 5
-            let gap: CGFloat = 1.5
-            let total = cell * 3 + gap * 2
-            let originX = (22 - total) / 2
-            let originY = (22 - total) / 2
+        let cell: CGFloat = 5
+        let gap: CGFloat = 1.5
+        let width = cell * 3 + gap * 2
+        return NSImage(size: NSSize(width: width, height: 22), flipped: false) { _ in
+            let originY = (22 - width) / 2
             let lit = steps(percent, of: 9)
             // Fill bottom-up, left-to-right: reads as a container filling.
             for index in 0..<9 {
                 let row = index / 3
                 let column = index % 3
                 let rect = NSRect(
-                    x: originX + CGFloat(column) * (cell + gap),
+                    x: CGFloat(column) * (cell + gap),
                     y: originY + CGFloat(row) * (cell + gap),
                     width: cell, height: cell)
                 let path = NSBezierPath(roundedRect: rect, xRadius: 1.2, yRadius: 1.2)
@@ -359,7 +463,7 @@ enum MenuBarIcon {
                     ink.setFill()
                     path.fill()
                 } else {
-                    strokeCell(NSBezierPath(roundedRect: rect.insetBy(dx: 0.6, dy: 0.6),
+                    strokeCell(NSBezierPath(roundedRect: rect.insetBy(dx: 0.7, dy: 0.6),
                                             xRadius: 1, yRadius: 1), ink)
                 }
             }
@@ -370,16 +474,18 @@ enum MenuBarIcon {
     // MARK: 电量 — battery outline with a proportional fill
 
     private static func renderBattery(_ percent: Double?, ink: NSColor, track: NSColor) -> NSImage {
-        NSImage(size: NSSize(width: 24, height: 22), flipped: false) { _ in
-            let body = NSRect(x: 2, y: 7, width: 17, height: 9)
+        let lineWidth: CGFloat = 1.2
+        let body = NSRect(x: lineWidth / 2, y: 7, width: 17, height: 9)
+        let terminal = NSRect(x: body.maxX + lineWidth / 2, y: 9.6, width: 1.8, height: 3.8)
+        return NSImage(size: NSSize(width: terminal.maxX, height: 22), flipped: false) { _ in
             let outline = NSBezierPath(roundedRect: body, xRadius: 2.5, yRadius: 2.5)
-            outline.lineWidth = 1.2
+            outline.lineWidth = lineWidth
             track.setStroke()
             outline.stroke()
 
             // Terminal nub, so the shape reads as a battery at a glance.
             let nub = NSBezierPath(
-                roundedRect: NSRect(x: 19.6, y: 9.6, width: 1.8, height: 3.8),
+                roundedRect: terminal,
                 xRadius: 0.8, yRadius: 0.8)
             track.setFill()
             nub.fill()
@@ -400,13 +506,15 @@ enum MenuBarIcon {
     // MARK: 仪表 — half dial with graduations at each quarter
 
     private static func renderGauge(_ percent: Double?, ink: NSColor, track: NSColor) -> NSImage {
-        NSImage(size: NSSize(width: 22, height: 22), flipped: false) { _ in
-            let center = NSPoint(x: 11, y: 7.5)
-            let radius: CGFloat = 7.5
+        let radius: CGFloat = 7.5
+        let lineWidth: CGFloat = 2.4
+        let width = 2 * radius + lineWidth
+        return NSImage(size: NSSize(width: width, height: 22), flipped: false) { _ in
+            let center = NSPoint(x: width / 2, y: 7.5)
 
             let arc = NSBezierPath()
             arc.appendArc(withCenter: center, radius: radius, startAngle: 180, endAngle: 0, clockwise: true)
-            arc.lineWidth = 2.4
+            arc.lineWidth = lineWidth
             track.setStroke()
             arc.stroke()
 
@@ -435,7 +543,7 @@ enum MenuBarIcon {
             filled.appendArc(
                 withCenter: center, radius: radius,
                 startAngle: 180, endAngle: 180 - sweep, clockwise: true)
-            filled.lineWidth = 2.4
+            filled.lineWidth = lineWidth
             filled.lineCapStyle = .round
             ink.setStroke()
             filled.stroke()
@@ -446,18 +554,17 @@ enum MenuBarIcon {
     // MARK: 刻度 — continuous bar with quarter graduations above it
 
     private static func renderTicks(_ percent: Double?, ink: NSColor, track: NSColor) -> NSImage {
-        NSImage(size: NSSize(width: 24, height: 22), flipped: false) { _ in
-            let barX: CGFloat = 3
-            let barWidth: CGFloat = 18
+        let barWidth: CGFloat = 18
+        return NSImage(size: NSSize(width: barWidth, height: 22), flipped: false) { _ in
             let barY: CGFloat = 7
 
             // Graduations sit directly on top of the bar rather than floating
             // above it, so the glyph reads as one object instead of two.
             for step in 0...4 {
-                let x = barX + barWidth * CGFloat(step) / 4
+                let x = barWidth * CGFloat(step) / 4
                 let isMajor = step % 2 == 0
                 let tick = NSBezierPath(rect: NSRect(
-                    x: min(x - 0.5, barX + barWidth - 1),
+                    x: min(max(0, x - 0.5), barWidth - 1),
                     y: 12.4,
                     width: 1,
                     height: isMajor ? 3.6 : 2.2))
@@ -466,7 +573,7 @@ enum MenuBarIcon {
             }
 
             let trackPath = NSBezierPath(
-                roundedRect: NSRect(x: barX, y: barY, width: barWidth, height: 5),
+                roundedRect: NSRect(x: 0, y: barY, width: barWidth, height: 5),
                 xRadius: 1.5, yRadius: 1.5)
             track.setFill()
             trackPath.fill()
@@ -475,7 +582,7 @@ enum MenuBarIcon {
             let width = barWidth * fraction(percent)
             guard width > 0.5 else { return true }
             let fill = NSBezierPath(
-                roundedRect: NSRect(x: barX, y: barY, width: width, height: 5),
+                roundedRect: NSRect(x: 0, y: barY, width: width, height: 5),
                 xRadius: 1.5, yRadius: 1.5)
             ink.setFill()
             fill.fill()
@@ -494,8 +601,8 @@ enum MenuBarIcon {
 
     // MARK: 数字 — monospaced percent text
 
-    private static func renderPercent(_ percent: Double?, ink: NSColor) -> NSImage {
-        let text = percent.map(QuotaFormat.percent) ?? "--"
+    private static func renderPercent(_ percent: Double?, ink: NSColor, placeholder: String = "--") -> NSImage {
+        let text = percent.map(QuotaFormat.percent) ?? placeholder
         let attributed = NSAttributedString(
             string: text,
             attributes: [
@@ -503,10 +610,12 @@ enum MenuBarIcon {
                 .foregroundColor: ink,
             ])
         let textSize = attributed.size()
-        let size = NSSize(width: max(20, ceil(textSize.width) + 2), height: 22)
+        let line = CTLineCreateWithAttributedString(attributed)
+        let glyphBounds = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+        let size = NSSize(width: glyphBounds.width, height: 22)
         return NSImage(size: size, flipped: false) { _ in
             attributed.draw(at: NSPoint(
-                x: (size.width - textSize.width) / 2,
+                x: -glyphBounds.minX,
                 y: (size.height - textSize.height) / 2))
             return true
         }

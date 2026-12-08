@@ -67,6 +67,8 @@ public extension UsageSnapshot {
         case .codex, .claude:
             let plan = windows.filter { $0.scope == nil || $0.inUse || (provider == .claude && $0.usedPercent != nil) }
             chosen = plan.isEmpty ? Array(windows.prefix(1)) : plan
+        case .qoderCN:
+            chosen = twoMostUseful(picked: picked) + windows.filter { $0.usedPercent == nil }
         default:
             chosen = twoMostUseful(picked: picked)
         }

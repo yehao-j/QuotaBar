@@ -96,7 +96,7 @@ extension UsageStore {
             guard let self else { return }
             let window = self.headlineWindow(for: id) ?? self.states[id]?.snapshot?.windows.first
             let name = window.map { $0.displayName } ?? L10n.t("5-hour", "5 小时")
-            var before = self.meterReading
+            var before = self.meterReading(for: id)
             before.preferred = 96
             before.short = 96
             before.long = max(before.long ?? 0, 96)

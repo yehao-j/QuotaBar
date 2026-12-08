@@ -190,6 +190,7 @@ struct WindowRow: View {
     private func row(at date: Date) -> some View {
         let reset = window.hasReset(now: date)
         let used = window.usedNow(at: date)
+        let expiryOnly = window.usedPercent == nil && window.expiresAt != nil
         return Group {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
@@ -205,28 +206,34 @@ struct WindowRow: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                     Spacer(minLength: 8)
-                    Text(used.map { figure($0) } ?? window.detail ?? "—")
+                    Text(used.map { figure($0) } ?? window.expiryText ?? window.detail ?? "—")
                         .font(.subheadline.monospacedDigit().weight(.semibold))
                         .foregroundStyle(used.map { Color.usage($0) } ?? .secondary)
                         .contentTransition(.numericText())
                 }
-                // The colour stays keyed off what is used; only the length
-                // and the figure follow the mode.
-                SteppedMeter(fill: used.map { mode.shownPercent(fromUsed: $0) }, tint: used.map { Color.usage($0) } ?? .secondary)
-                HStack(spacing: 8) {
-                    if reset {
-                        // The Mac has not read it since: the figure is the
-                        // window's fresh start, not a reading.
-                        Text(L10n.t("Reset — waiting for your Mac to confirm", "已重置，等待 Mac 确认"))
-                            .foregroundStyle(.secondary)
-                    } else if let resetsAt = window.resetsAt {
-                        Text(QuotaFormat.resetLabel(to: resetsAt, from: date))
-                            .foregroundStyle(.secondary)
+                if !expiryOnly {
+                    // The colour stays keyed off what is used; only the length
+                    // and the figure follow the mode.
+                    SteppedMeter(fill: used.map { mode.shownPercent(fromUsed: $0) }, tint: used.map { Color.usage($0) } ?? .secondary)
+                    HStack(spacing: 8) {
+                        if reset {
+                            // The Mac has not read it since: the figure is the
+                            // window's fresh start, not a reading.
+                            Text(L10n.t("Reset — waiting for your Mac to confirm", "已重置，等待 Mac 确认"))
+                                .foregroundStyle(.secondary)
+                        } else if let resetsAt = window.resetsAt {
+                            Text(QuotaFormat.resetLabel(to: resetsAt, from: date))
+                                .foregroundStyle(.secondary)
+                        }
+                        if let expiry = window.expiryLabel {
+                            Text(expiry)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                        if !reset && used != nil { PaceNote(window: window, date: date, mode: pace, meter: mode) }
                     }
-                    Spacer(minLength: 0)
-                    if !reset && used != nil { PaceNote(window: window, date: date, mode: pace, meter: mode) }
+                    .font(.caption)
                 }
-                .font(.caption)
             }
         }
     }

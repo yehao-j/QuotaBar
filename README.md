@@ -134,13 +134,18 @@ QuotaBar reads each service from a sign-in you already have and shows what matte
 - **Signed-in CLIs and apps are read on their own**, with nothing to paste: Codex, Claude, Cursor, Grok, Antigravity, OpenCode Go, Kimi Code, z.ai (via ZCode), MiniMax (via MiniMax Code), Qoder, GitHub Copilot, Windsurf, Kiro, Trae CN, Cline, Kilo Code, Zed, JetBrains AI, Augment, Amp and Factory Droid. A few sign-ins — Qoder's and Grok Bot's — are encrypted with a key macOS asks about once; press **Allow keychain access** and choose Always Allow.
 - **Paste a key or cookie** for a service with no local sign-in: DeepSeek, OpenRouter, Manus, Qwen, Alibaba, Volcengine, Zhipu GLM, Xiaomi MiMo, SiliconFlow, Warp, Claude Platform and OpenAI API. A provider read by key or cookie can keep several — a company key and a personal one — and its card switches between them.
 
+Enable **Qoder CN** in Settings → Providers. QuotaBar reuses the `qodercn login` session to read account Credits. The card also shows input and output tokens reported by local sessions today. Hosted models may report only Credits. [Qoder CN usage documentation](https://docs.qoder.cn/en/cli/sdk/cost-usage)
+
 Services marked *experimental* are built from the providers' own consoles and CLIs and not yet checked against a live account; Settings labels them.
 
 ## Where the numbers show
 
 **Menu bar and panel**
-- Eleven glyph styles, four of them *stepped* so the reading can be counted rather than
-  estimated; or a text reading, the logo alone, or nothing.
+- The menu bar can show several providers at once. In Settings → Menu Bar, use the arrows
+  to set their left-to-right order and the switches to choose which appear. Expand a
+  provider to pick one of eleven meter styles, a percentage, or a logo alone. For usage
+  figures, choose whether to show a small logo to the left and whether figures show
+  quota used or remaining. You can also show only the app logo or hide QuotaBar from the menu bar.
 - The glyph splits a **short** horizon (5-hour, rolling) from a **long** one (weekly,
   billing cycles), because collapsing them hides which limit is actually near.
 - Click it for the panel: a spend card on top — spend, tokens or cost per million

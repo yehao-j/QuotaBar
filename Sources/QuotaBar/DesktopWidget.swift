@@ -174,7 +174,7 @@ struct DeskCardMenu: View {
             }
         } else {
             Menu(L10n.t("Provider", "服务商")) {
-                Toggle(card.style.singleProvider ? L10n.t("Follow the menu bar", "跟随菜单栏选中的") : L10n.t("Every provider", "全部服务商"), isOn: Binding(
+                Toggle(card.style.singleProvider ? L10n.t("Automatic", "自动") : L10n.t("Every provider", "全部服务商"), isOn: Binding(
                     get: { card.provider == nil },
                     set: { if $0 { store.updateDeskCard(card.id) { $0.provider = nil } } }))
                 ForEach(store.displayProviders(store.enabled)) { id in

@@ -144,8 +144,8 @@ private struct StatDivider: View {
 
 @MainActor
 extension UsageStore {
-    /// The provider a single-provider card shows: its own, else the one the
-    /// menu bar follows, else the one closest to its limit.
+    /// The provider a single-provider card shows: its own, the one selected
+    /// on the dock, or the one closest to its limit.
     func deskProvider(_ card: DeskCard) -> ProviderID? {
         if let provider = card.provider, enabled.contains(provider) { return displayProvider(provider) }
         let shown = displayProviders(experience.visible(enabled, on: .desktop))

@@ -295,6 +295,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
     case openrouter
     case mimo
     case qoder
+    case qoderCN = "qoder-cn"
     case windsurf
     case kiro
     case claudePlatform = "claude-platform"
@@ -355,6 +356,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .openrouter: "OpenRouter"
         case .mimo: L10n.t("Xiaomi MiMo", "小米 MiMo")
         case .qoder: "Qoder"
+        case .qoderCN: "Qoder CN"
         case .windsurf: "Windsurf"
         case .kiro: "Kiro"
         case .claudePlatform: "Claude Platform"
@@ -396,7 +398,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .copilot: "person.2.wave.2"
         case .openrouter: "arrow.triangle.branch"
         case .mimo: "m.square"
-        case .qoder: "q.circle"
+        case .qoder, .qoderCN: "q.circle"
         case .windsurf: "wind"
         case .kiro: "k.circle"
         case .claudePlatform: "creditcard"
@@ -437,6 +439,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .openrouter: "8F9BFF"
         case .mimo: "FF7A00"
         case .qoder: "34D399"
+        case .qoderCN: "2DD4BF"
         case .windsurf: "4FE3B8"
         case .kiro: "B08CFF"
         case .claudePlatform: "CC7C5E"
@@ -477,6 +480,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .openrouter: URL(string: "https://openrouter.ai/settings/credits")
         case .mimo: URL(string: "https://platform.xiaomimimo.com/#/console/balance")
         case .qoder: URL(string: "https://qoder.com/account/usage")
+        case .qoderCN: URL(string: "https://qoder.cn/account/usage")
         case .windsurf: URL(string: "https://windsurf.com/subscription/usage")
         case .kiro: URL(string: "https://app.kiro.dev/account/usage")
         case .claudePlatform: URL(string: "https://platform.claude.com/settings/billing")
@@ -498,7 +502,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
     /// nil = credentials are discovered locally (CLI login files / Keychain).
     public var credentialHint: String? {
         switch self {
-        case .codex, .claude, .antigravity:
+        case .codex, .claude, .antigravity, .qoderCN:
             return nil
         case .qwen:
             return L10n.t(
@@ -616,6 +620,9 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .qoder: return L10n.t(
             "Open the Qoder app and sign in once; its sign-in is read, so Qoder need not stay open. Or paste a qoder.com Cookie in Settings.",
             "打开 Qoder 应用并登录一次，会读取它保存的登录，不需要一直开着 Qoder。或在设置里粘贴 qoder.com 的 Cookie。")
+        case .qoderCN: return L10n.t(
+            "Install or update Qoder CN CLI and run `qodercn login` in Terminal.",
+            "请安装或更新 Qoder CN CLI，然后在终端运行 `qodercn login` 登录。")
         case .claudePlatform: return L10n.t("Sign in at platform.claude.com in a browser, or paste its Cookie header in Settings. Shows the Console's API credit balance, its grants and this month's spend; the Claude plan's limits stay on the Claude card.", "在浏览器里登录 platform.claude.com，或在设置里粘贴它的 Cookie 头。显示 Claude Console 的 API 额度余额、各项额度和本月花费；Claude 订阅的限额仍在 Claude 卡片上。")
         case .openai: return L10n.t("Paste an OpenAI organization Admin key in Settings, or set OPENAI_ADMIN_KEY. This is the API organization's balance and spend; ChatGPT and Codex limits stay on the Codex card.", "在设置里粘贴 OpenAI 组织的 Admin Key，或设置 OPENAI_ADMIN_KEY。这里显示 API 组织的余额和花费；ChatGPT 和 Codex 的限额仍在 Codex 卡片上。")
         case .trae: return L10n.t("Open the Trae CN app and sign in once; its sign-in is read, so Trae CN need not stay open. Or paste a trae.cn Cookie in Settings.", "打开 Trae 国内版应用并登录一次，会读取它保存的登录，不需要一直开着。或在设置里粘贴 trae.cn 的 Cookie。")
@@ -686,6 +693,10 @@ public struct UsageWindow: Sendable, Identifiable {
     /// Human-readable absolute numbers, e.g. "$12.30 / $20.00" or "820 / 1000 credits".
     public var detail: String?
     public var resetsAt: Date?
+    /// When a subscription or allowance expires.
+    public var expiresAt: Date?
+    /// The caption for a provider's quota refresh date.
+    public var showsExpiryAsRefresh = false
     /// True for the window the provider says is currently governing requests.
     public var isActive: Bool
     /// Window length as reported by the provider, when it reports one. Drives
@@ -726,13 +737,15 @@ public struct UsageWindow: Sendable, Identifiable {
         scope: String? = nil,
         label: String? = nil,
         note: String? = nil,
-        inUse: Bool = false)
+        inUse: Bool = false,
+        expiresAt: Date? = nil)
     {
         self.id = title
         self.title = title
         self.usedPercent = usedPercent.map { min(max($0, 0), 100) }
         self.detail = detail
         self.resetsAt = resetsAt
+        self.expiresAt = expiresAt
         self.isActive = isActive
         self.windowSeconds = windowSeconds
         self.scope = scope
@@ -745,6 +758,17 @@ public struct UsageWindow: Sendable, Identifiable {
     /// to, else its title.
     public var displayName: String {
         label ?? scope ?? title
+    }
+
+    public var expiryText: String? {
+        expiresAt?.formatted(Date.FormatStyle(date: .numeric, time: .shortened, locale: L10n.locale))
+    }
+
+    public var expiryLabel: String? {
+        guard let expiryText else { return nil }
+        return showsExpiryAsRefresh
+            ? L10n.t("Refreshes \(expiryText)", "\(expiryText) 刷新")
+            : L10n.t("Expires \(expiryText)", "\(expiryText) 到期")
     }
 
     /// Badge text, when the provider reported a window length.

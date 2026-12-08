@@ -5,18 +5,18 @@ public struct QuotaConfig: Codable, Sendable, Equatable {
     public var refreshMinutes: Int
     public var menuBarStyle: MenuBarStyle
     public var menuBarIconMode: MenuBarIconMode
+    public var menuBar: MenuBarPreferences
     public var meterMode: MeterMode
     public var meterStyle: MeterStyle
     /// The notch island and the edge dock, each on or off. They used to be one
     /// three-way choice — menu bar, island or dock — so turning one on turned
     /// the other off; people who use several services wanted two on the
-    /// island and two more on the dock. The menu-bar item is always there.
+    /// island and two more on the dock.
     public var showsIsland: Bool
     public var showsDock: Bool
     public var alerts: AlertSettings
     public var language: L10n.Language
-    /// Which provider the panel — and therefore the menu-bar glyph — is
-    /// focused on. nil means the overview, where the glyph aggregates.
+    /// Which provider the dock highlights and unpinned single-provider cards follow.
     public var selected: ProviderID?
     /// Where to look for updates: `owner/repo` for GitHub, or a URL for a
     /// JSON endpoint you host.
@@ -74,6 +74,7 @@ public struct QuotaConfig: Codable, Sendable, Equatable {
         refreshMinutes: Int = 5,
         menuBarStyle: MenuBarStyle = .dualBar,
         menuBarIconMode: MenuBarIconMode = .meter,
+        menuBar: MenuBarPreferences? = nil,
         meterMode: MeterMode = .remaining,
         meterStyle: MeterStyle = .stepped,
         showsIsland: Bool = false,
@@ -106,6 +107,7 @@ public struct QuotaConfig: Codable, Sendable, Equatable {
         self.refreshMinutes = refreshMinutes
         self.menuBarStyle = menuBarStyle
         self.menuBarIconMode = menuBarIconMode
+        self.menuBar = menuBar ?? MenuBarPreferences(defaultDisplay: menuBarIconMode == .text ? .text : .meter)
         self.meterMode = meterMode
         self.meterStyle = meterStyle
         self.showsIsland = showsIsland
@@ -141,7 +143,7 @@ public struct QuotaConfig: Codable, Sendable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case enabled, refreshMinutes, menuBarStyle, menuBarIconMode, meterMode, meterStyle, presentation, showsIsland, showsDock, alerts, language
+        case enabled, refreshMinutes, menuBarStyle, menuBarIconMode, menuBar, meterMode, meterStyle, presentation, showsIsland, showsDock, alerts, language
         case selected, updateFeed, checksForUpdates, updatePolicy
         case dockEdge, dockPosition, dockAlwaysVisible, islandSlots
         case widgetEnabled, widgetDensity, widgetX, widgetY, widgetAlwaysOnTop, widgetScope, islandPin, dockPin, widgetPin
@@ -166,6 +168,8 @@ public struct QuotaConfig: Codable, Sendable, Equatable {
         menuBarStyle = QuotaConfig.decodeEnum(from: container, forKey: .menuBarStyle)
             ?? defaults.menuBarStyle
         menuBarIconMode = QuotaConfig.decodeEnum(from: container, forKey: .menuBarIconMode) ?? defaults.menuBarIconMode
+        menuBar = (try? container.decode(MenuBarPreferences.self, forKey: .menuBar))
+            ?? MenuBarPreferences(defaultDisplay: menuBarIconMode == .text ? .text : .meter)
         meterMode = QuotaConfig.decodeEnum(from: container, forKey: .meterMode) ?? defaults.meterMode
         meterStyle = QuotaConfig.decodeEnum(from: container, forKey: .meterStyle) ?? defaults.meterStyle
         // A file from before the two switches carries only the three-way
@@ -310,6 +314,7 @@ public struct QuotaConfig: Codable, Sendable, Equatable {
         try container.encode(refreshMinutes, forKey: .refreshMinutes)
         try container.encode(menuBarStyle, forKey: .menuBarStyle)
         try container.encode(menuBarIconMode, forKey: .menuBarIconMode)
+        try container.encode(menuBar, forKey: .menuBar)
         try container.encode(meterStyle, forKey: .meterStyle)
         try container.encode(meterMode, forKey: .meterMode)
         try container.encode(showsIsland, forKey: .showsIsland)
@@ -736,6 +741,14 @@ public final class ConfigStore: @unchecked Sendable {
             return config.menuBarIconMode
         }
         set { mutate { $0.menuBarIconMode = newValue } }
+    }
+
+    public var menuBar: MenuBarPreferences {
+        get {
+            lock.lock(); defer { lock.unlock() }
+            return config.menuBar
+        }
+        set { mutate { $0.menuBar = newValue } }
     }
 
     public var meterMode: MeterMode {

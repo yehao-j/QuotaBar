@@ -133,13 +133,16 @@ QuotaBar 用你已有的登录读取每个服务，显示你真正关心的信�
 - **已登录的 CLI 和应用会自动读取**，不用粘贴任何东西：Codex、Claude、Cursor、Grok、Antigravity、OpenCode Go、Kimi Code、z.ai（经 ZCode）、MiniMax（经 MiniMax Code）、Qoder、GitHub Copilot、Windsurf、Kiro、Trae 国内版、Cline、Kilo Code、Zed、JetBrains AI、Augment、Amp、Factory Droid。其中少数——Qoder 和 Grok Bot 的登录——用钥匙串里的密钥加密，macOS 会询问一次：点**允许访问钥匙串**并选「始终允许」即可。
 - **粘贴密钥或 Cookie**：没有本机登录的服务——DeepSeek、OpenRouter、Manus、千问、阿里云百炼、火山方舟、智谱 GLM、小米 MiMo、硅基流动、Warp、Claude Platform、OpenAI API。按 Key 或 Cookie 读取的服务商可以存多个（比如公司和个人各一个），在卡片上切换。
 
+在「设置 → 服务商」开启 **Qoder CN**。QuotaBar 复用 `qodercn login` 的登录读取账号 Credits。卡片也会汇总本机当天有上报的输入和输出 Token，托管模型可能只提供 Credits。[Qoder CN 用量文档](https://docs.qoder.cn/cli/sdk/cost-usage)
+
 标注为*实验性*的服务按各家自己的控制台和命令行实现，尚未在真实账号上验证，设置里会标明。
 
 ## 在哪里看额度
 
 **菜单栏与下拉面板**
-- 11 种图标样式，其中 4 种是*阶梯*式，格数可以直接数出来，读数更准；也可以只显示文字、
-  只显示 logo，或完全隐藏。
+- 菜单栏可同时显示多个服务商。在「设置 → 菜单栏」用上下箭头调整从左到右的顺序，
+  用开关控制每个服务商是否显示。展开服务商可单独选择 11 种用量图标、百分比或仅显示 Logo，
+  并选择是否在用量左侧显示小 Logo，以及显示已用或剩余额度。也可以只显示应用图标或隐藏整个菜单栏入口。
 - 图标把**短周期**（5 小时滚动窗口）和**长周期**（每周、账单周期）分开显示，
   合在一起就看不出到底是哪个额度快用完了。
 - 点击图标打开面板。顶部是花费卡片，可切换花费、token 数或每百万 token 花费，

@@ -66,9 +66,6 @@ final class UsageStore: ObservableObject {
         Self.zedState = (Date(), state)
         return state
     }
-    /// Persisted, because it decides what the menu-bar glyph reports — a
-    /// choice that silently reverted on every launch would make the icon
-    /// change meaning without the user doing anything.
     @Published var selected: ProviderID? {
         didSet {
             guard selected != oldValue else { return }
@@ -76,8 +73,9 @@ final class UsageStore: ObservableObject {
         }
     }
     @Published var refreshMinutes: Int
-    @Published var menuBarStyle: MenuBarStyle
-    @Published var menuBarIconMode: MenuBarIconMode
+    @Published private(set) var menuBarStyle: MenuBarStyle
+    @Published private(set) var menuBarIconMode: MenuBarIconMode
+    @Published private(set) var menuBar: MenuBarPreferences
     @Published var meterMode: MeterMode
     @Published var meterStyle: MeterStyle
     /// The notch island and the edge dock, each on its own switch.
@@ -271,6 +269,7 @@ final class UsageStore: ObservableObject {
         self.refreshMinutes = ConfigStore.shared.refreshMinutes
         self.menuBarStyle = ConfigStore.shared.menuBarStyle
         self.menuBarIconMode = ConfigStore.shared.menuBarIconMode
+        self.menuBar = ConfigStore.shared.menuBar
         self.meterMode = ConfigStore.shared.meterMode
         self.meterStyle = ConfigStore.shared.meterStyle
         self.showsIsland = false
@@ -289,6 +288,7 @@ final class UsageStore: ObservableObject {
         self.refreshMinutes = ConfigStore.shared.refreshMinutes
         self.menuBarStyle = ConfigStore.shared.menuBarStyle
         self.menuBarIconMode = ConfigStore.shared.menuBarIconMode
+        self.menuBar = ConfigStore.shared.menuBar
         self.meterMode = ConfigStore.shared.meterMode
         self.meterStyle = ConfigStore.shared.meterStyle
         self.showsIsland = ConfigStore.shared.showsIsland
@@ -355,20 +355,10 @@ final class UsageStore: ObservableObject {
 
     // MARK: Derived state
 
-    /// Per-horizon readings driving the menu-bar glyph.
-    ///
-    /// Follows whatever the panel is focused on: a selected provider reports
-    /// only its own windows, while the overview aggregates across everything
-    /// enabled. Switching provider in the panel therefore switches what the
-    /// menu bar is telling you about.
-    var meterReading: MeterReading {
-        let sources: [ProviderID] = selected.map { [$0] } ?? enabled
-        var reading = MeterReading.across(displayProviders(sources).compactMap { displayPhase(for: $0)?.snapshot })
-        // One provider on show: its single figure is the window the owner
-        // picked for it, here as everywhere else.
-        if let selected, pickedHeadlineWindow(for: selected) != nil {
-            reading.preferred = headlinePercent(for: selected)
-        }
+    func meterReading(for id: ProviderID) -> MeterReading {
+        guard let snapshot = displayPhase(for: id)?.snapshot else { return MeterReading() }
+        var reading = MeterReading.across([snapshot])
+        reading.preferred = snapshot.headlinePercent(preferring: pickedHeadlineWindow(for: id))
         return reading
     }
 
@@ -403,15 +393,6 @@ final class UsageStore: ObservableObject {
         // The dock's frame does not depend on which window its rings follow,
         // and re-placing it closes the callout — where this pick is made.
         if place == .island { islandRevision &+= 1 }
-    }
-
-    /// Highest reading overall, for anything that shows a single figure.
-    var headlinePercent: Double? {
-        meterReading.headline
-    }
-
-    var alertLevel: AlertLevel {
-        alertSettings.level(for: headlinePercent ?? 0)
     }
 
     /// The enabled provider currently closest to its limit (for alert captions).
@@ -656,7 +637,7 @@ final class UsageStore: ObservableObject {
         switch result {
         case let .success(reading):
             let snapshot = withBalanceEstimate(id, reading)
-            let before = meterReading
+            let before = meterReading(for: displayProvider(id))
             // Signed in to another account: its trend starts afresh rather than
             // splicing two accounts into one line.
             if let previous = states[id]?.snapshot, ResetDetector.accountChanged(from: previous, to: snapshot) {
@@ -1029,8 +1010,7 @@ final class UsageStore: ObservableObject {
 
     // MARK: Pins
 
-    /// A surface pinned to one provider shows that provider alone. The
-    /// menu-bar glyph's equivalent is `selected`.
+    /// A surface pinned to one provider shows that provider alone.
     var islandPin: ProviderID? { config.islandPin }
     var dockPin: ProviderID? { config.dockPin }
     var widgetPin: ProviderID? { config.widgetPin }
@@ -1238,9 +1218,10 @@ final class UsageStore: ObservableObject {
     /// Edge-triggered: notify only when the level rises, so a steady 90%
     /// doesn't spam the Notification Center.
     private func evaluateAlerts() {
-        let level = alertLevel
+        let hot = hottestProvider
+        let level = alertSettings.level(for: hot?.percent ?? 0)
         defer { lastAlertLevel = level }
-        guard notificationsReady, level > lastAlertLevel, let hot = hottestProvider else { return }
+        guard notificationsReady, level > lastAlertLevel, let hot else { return }
         let content = UNMutableNotificationContent()
         content.title = "QuotaBar"
         let percent = Int(hot.percent.rounded())
@@ -1278,14 +1259,35 @@ final class UsageStore: ObservableObject {
         startAutoRefresh()
     }
 
-    func setMenuBarStyle(_ style: MenuBarStyle) {
-        menuBarStyle = style
-        config.menuBarStyle = style
+    var menuBarProviders: [ProviderID] { displayProviders(enabled) }
+
+    var showsProviderMenuBarItems: Bool { menuBarIconMode == .meter || menuBarIconMode == .text }
+
+    func updateMenuBar(_ update: (inout MenuBarPreferences) -> Void) {
+        var preferences = menuBar
+        update(&preferences)
+        guard preferences != menuBar else { return }
+        menuBar = preferences
+        config.menuBar = preferences
+    }
+
+    func isShownInMenuBar(_ id: ProviderID) -> Bool {
+        menuBar[displayProvider(id)].isVisible
+    }
+
+    func setShownInMenuBar(_ shown: Bool, for id: ProviderID) {
+        let id = displayProvider(id)
+        updateMenuBar { $0[id].isVisible = shown }
     }
 
     func setMenuBarIconMode(_ mode: MenuBarIconMode) {
         menuBarIconMode = mode
         config.menuBarIconMode = mode
+    }
+
+    func setMenuBarStyle(_ style: MenuBarStyle) {
+        menuBarStyle = style
+        config.menuBarStyle = style
     }
 
     func setMeterMode(_ mode: MeterMode) {

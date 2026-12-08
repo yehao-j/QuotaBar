@@ -120,6 +120,15 @@ enum ToolRunner {
         return ["HTTPS_PROXY": proxy, "https_proxy": proxy]
     }
 
+    static func environment(overrides: [String: String] = [:]) -> [String: String] {
+        var environment = ProcessInfo.processInfo.environment
+        environment["PATH"] = (searchPaths + [environment["PATH"] ?? ""]).joined(separator: ":")
+        environment["NO_COLOR"] = "1"
+        environment.merge(proxyEnvironment(inherited: environment)) { current, _ in current }
+        environment.merge(overrides) { _, override in override }
+        return environment
+    }
+
     static func run(
         _ path: String, _ arguments: [String], timeout: TimeInterval = 20, in directory: URL? = nil,
         environment overrides: [String: String] = [:]) -> (status: Int32, output: Data)?
@@ -128,12 +137,7 @@ enum ToolRunner {
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
         process.currentDirectoryURL = directory
-        var environment = ProcessInfo.processInfo.environment
-        environment["PATH"] = (searchPaths + [environment["PATH"] ?? ""]).joined(separator: ":")
-        environment["NO_COLOR"] = "1"
-        environment.merge(proxyEnvironment(inherited: environment)) { current, _ in current }
-        environment.merge(overrides) { _, override in override }
-        process.environment = environment
+        process.environment = environment(overrides: overrides)
         let stdout = Pipe()
         process.standardOutput = stdout
         process.standardError = FileHandle.nullDevice

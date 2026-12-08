@@ -152,14 +152,6 @@ struct PresentationPane: View {
                     ForEach(store.enabled) { id in
                         PlaceWindowRow(store: store, id: id)
                     }
-                    // The overview reading is the fullest limit of all, by
-                    // name and for the alerts' sake, so a pick has nothing
-                    // to move there; say where it does.
-                    if store.selected == nil, store.menuBarIconMode != .text {
-                        SettingFootnote(L10n.t(
-                            "The menu bar is on Automatic, which reads the fullest limit of every provider, so the first column shows on the icon once it follows one provider (right-click the icon › Show in Menu Bar) or is set to Marks and figures. The card's ring follows it either way.",
-                            "菜单栏现在是「自动」，取所有服务商里用得最满的额度，所以第一列要在图标只看某一个服务商（右键图标 ›「显示在菜单栏」）或图标设为「logo 加数字」时才在图标上看得出来；卡片圆环不受影响，始终按它显示。"))
-                    }
                 }
             }
         }
@@ -269,7 +261,7 @@ private struct DeskCardSettingsRow: View {
                         options: [(
                             value: ProviderID?.none,
                             label: card.style.singleProvider
-                                ? L10n.t("Follow menu bar", "跟随菜单栏")
+                                ? L10n.t("Automatic", "自动")
                                 : L10n.t("Every provider", "全部服务商"))]
                             // A card pinned to a provider since switched off
                             // still names it, rather than showing a blank.

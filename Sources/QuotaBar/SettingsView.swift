@@ -17,6 +17,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case run
     case status
     case appearance
+    case menuBar
     case presentation
     case alerts
     case general
@@ -35,6 +36,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .run: "Quota Run"
         case .status: L10n.t("Service status", "服务状态")
         case .appearance: L10n.t("Appearance", "外观")
+        case .menuBar: L10n.t("Menu Bar", "菜单栏")
         case .presentation: L10n.t("Presentation", "展示方式")
         case .alerts: L10n.t("Alerts", "提醒")
         case .general: L10n.t("General", "通用")
@@ -63,8 +65,10 @@ enum SettingsSection: String, CaseIterable, Identifiable {
             L10n.t("What each provider's public status page says right now.",
                    "各服务商公开状态页此刻的读数，以及正在发生的事件。")
         case .appearance:
-            L10n.t("What the menu-bar glyph looks like and what it counts.",
-                   "菜单栏图标长什么样、数的是什么。")
+            L10n.t("Figures, progress bars and the menu panel.", "数字、进度条和下拉面板的外观。")
+        case .menuBar:
+            L10n.t("Choose which providers appear and how each one looks.",
+                   "选择要显示的服务商，并分别调整外观。")
         case .presentation:
             L10n.t("Where the numbers live besides the menu bar.",
                    "除了菜单栏，数字还显示在哪里。")
@@ -97,6 +101,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .run: "flag.checkered"
         case .status: "waveform.path.ecg"
         case .appearance: "paintbrush"
+        case .menuBar: "menubar.rectangle"
         case .presentation: "macwindow"
         case .alerts: "bell"
         case .general: "gearshape"
@@ -353,6 +358,7 @@ struct SettingsView: View {
         case .run: RunPane(store: store, run: store.run)
         case .status: StatusPane(store: store)
         case .appearance: AppearancePane(store: store)
+        case .menuBar: MenuBarPane(store: store)
         case .presentation: PresentationPane(store: store)
         case .alerts: AlertsPane(store: store)
         case .general: GeneralPane(store: store)

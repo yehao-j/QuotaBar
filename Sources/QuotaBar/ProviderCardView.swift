@@ -567,9 +567,9 @@ struct ProviderQuickMenus: View {
                     set: { on in withAnimation(Motion.animation(Motion.spring)) { store.setHidden(!on, id, on: surface) } }))
             }
             Divider()
-            Toggle(L10n.t("Menu Bar Shows Only \(id.displayName)", "菜单栏只显示 \(id.displayName)"), isOn: Binding(
-                get: { store.selected.map(store.displayProvider) == id },
-                set: { store.selected = $0 ? id : nil }))
+            Toggle(L10n.t("Menu Bar", "菜单栏"), isOn: Binding(
+                get: { store.isShownInMenuBar(id) },
+                set: { store.setShownInMenuBar($0, for: id) }))
             Button(L10n.t("Add a \(id.displayName) Desktop Card", "添加一张 \(id.displayName) 桌面卡片")) {
                 store.addDeskCard(for: id)
             }

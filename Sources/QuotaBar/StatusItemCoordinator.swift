@@ -2,161 +2,198 @@ import AppKit
 import Combine
 import QuotaCore
 
-/// The menu-bar item.
-///
-/// AppKit rather than `MenuBarExtra`: a click opens the menu panel — gone in
-/// 0.4, back in 0.5 with only the numbers people check — and SwiftUI's item
-/// could only hang a menu or a popover off its primary click. The secondary
-/// click keeps refresh, settings and quit.
+/// AppKit status items share the usage panel and keep their secondary-click menu.
 @MainActor
 final class StatusItemCoordinator: NSObject {
-    private var item: NSStatusItem?
-    private weak var store: UsageStore?
-    private var subscriptions = Set<AnyCancellable>()
-    private var lastImageKey = ""
-    private let tip = StatusItemTip()
-    /// True while the glyph plays a reset; the store's renders wait.
-    private var celebrating = false
+    private enum Glyph: Equatable {
+        case app
+        case logo
+        case text(Double?)
+        case meter(MeterReading, MenuBarStyle, AlertLevel, MeterMode)
+    }
 
-    /// Runs after every store change, on the main queue. The presentation
-    /// coordinators hang off it, the way they hung off the SwiftUI label's
-    /// `onChange` modifiers before.
-    var onStoreChange: (() -> Void)?
+    private struct Entry: Equatable {
+        var id: ProviderID?
+        var name: String
+        var glyph: Glyph
+        var figure: String? = nil
+        var mark: ProviderID? = nil
+    }
 
-    /// The item's button, for anchoring the panel when it opens by shortcut.
-    var button: NSStatusBarButton? { item?.isVisible == true ? item?.button : nil }
+    @MainActor
+    private final class Item {
+        let entry: Entry
+        var image: NSImage
+        var reset: Task<Void, Never>?
 
-    func start(store: UsageStore) {
-        self.store = store
-        // One turn after applicationDidFinishLaunching, not inside it. Created
-        // synchronously there, the item's window existed but was never placed
-        // — it reported a frame of (0, 0, 38, 0) and drew nowhere. Deferred,
-        // the same code lands in the menu bar; a minimal app does not need
-        // the deferral, so whatever else this app does at launch is involved.
-        // The self-check below covers the case where it happens anyway.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self, weak store] in
-            guard let self, let store else { return }
-            self.install(store: store, attempt: 1)
+        init(entry: Entry, image: NSImage) {
+            self.entry = entry
+            self.image = image
         }
     }
 
-    private func install(store: UsageStore, attempt: Int) {
+    private var items: [Item] = []
+    private var statusItem: NSStatusItem?
+    private let tip = StatusItemTip()
+    private weak var store: UsageStore?
+    private var subscription: AnyCancellable?
+
+    /// Runs on the main queue after store changes to sync the other surfaces.
+    var onStoreChange: (() -> Void)?
+
+    var button: NSStatusBarButton? {
+        guard let statusItem, statusItem.isVisible else { return nil }
+        return statusItem.button
+    }
+
+    func start(store: UsageStore) {
+        self.store = store
+        // Creating the item inside applicationDidFinishLaunching can leave
+        // its window unplaced. Give AppKit a turn, then check it once.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            guard let self, let store = self.store else { return }
+            self.install()
+            self.subscription = store.objectWillChange
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in
+                    self?.render()
+                    self?.onStoreChange?()
+                }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                guard let self, let item = self.statusItem, item.isVisible,
+                      (item.button?.window?.frame.height ?? 0) < 1
+                else { return }
+                self.tip.detach()
+                NSStatusBar.system.removeStatusItem(item)
+                self.install()
+            }
+        }
+    }
+
+    private func install() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = item.button {
             button.target = self
             button.action = #selector(clicked)
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-            // Not `toolTip`: the system's is dismissed by a mouse-exit that
-            // never comes when the item resizes under it or the pointer
-            // crosses to another display, and it stayed up on the desktop.
             tip.attach(to: button)
         }
-        self.item = item
+        statusItem = item
+        for item in items { item.reset?.cancel() }
+        items = []
         render()
-        subscriptions.removeAll()
-        // `objectWillChange` fires before the mutation lands; one hop to the
-        // main queue and the render reads the new values.
-        store.objectWillChange
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.render()
-                self?.onStoreChange?()
-            }
-            .store(in: &subscriptions)
+    }
 
-        // Self-check: an item the menu bar never placed has a zero-height
-        // window. Rebuild it once rather than run for a day with no icon.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self, weak store, weak item] in
-            guard let self, let store, let item, self.item === item else { return }
-            let frame = item.button?.window?.frame ?? .zero
-            EdgeDockCoordinator.trace("status item: attempt \(attempt) window=\(frame)")
-            guard frame.height < 1, attempt < 2 else { return }
-            NSStatusBar.system.removeStatusItem(item)
-            self.item = nil
-            self.lastImageKey = ""
-            self.install(store: store, attempt: attempt + 1)
+    private func entries(for store: UsageStore) -> [Entry] {
+        let app = Entry(id: nil, name: "QuotaBar", glyph: .app)
+        guard store.menuBarIconMode != .hidden else { return [] }
+        guard store.showsProviderMenuBarItems, !store.isPrivacyMasked else { return [app] }
+
+        let ids = store.menuBar.visibleProviders(store.menuBarProviders)
+        if ids.isEmpty { return [app] }
+        return ids.map { id in
+            let preferences = store.menuBar[id]
+            let name = store.displayName(for: id)
+            let mark = preferences.showsLogo ? id : nil
+            let mode = preferences.meterMode ?? store.meterMode
+            switch preferences.display ?? store.menuBar.defaultDisplay {
+            case .logo:
+                return Entry(id: id, name: name, glyph: .logo)
+            case .text:
+                let percent = store.headlinePercent(for: id)
+                return Entry(id: id, name: name,
+                             glyph: .text(percent.map { mode.shownPercent(fromUsed: $0) }),
+                             figure: percent.map { mode.figureText(fromUsed: $0) }, mark: mark)
+            case .meter:
+                let reading = store.meterReading(for: id)
+                let style = preferences.style ?? store.menuBarStyle
+                // Keep the grouped items in system ink until a limit is critical.
+                let alert = store.alertSettings.level(for: reading.headline ?? 0)
+                let level: AlertLevel = alert == .critical ? .critical : .none
+                return Entry(id: id, name: name, glyph: .meter(reading, style, level, mode),
+                             figure: reading.headline.map { mode.figureText(fromUsed: $0) }, mark: mark)
+            }
         }
     }
 
-    /// Re-renders only when an input changed. The store publishes on every
-    /// tick, and swapping an identical image every 30 seconds is a flicker
-    /// waiting to happen.
+    /// Keep the enabled providers together so the system places them as one
+    /// menu-bar item. Only redraw entries whose readings or settings changed.
     private func render() {
-        guard !celebrating, let store, let item, let button = item.button else { return }
-        let stripItems = Self.stripItems(store)
-        let key = "\(store.menuBarIconMode.rawValue)|\(stripItems.map { "\($0.id.rawValue)\($0.percent ?? -1)" })|\(store.meterReading)|\(store.menuBarStyle.rawValue)|\(store.alertLevel)|\(store.meterMode.rawValue)|\(store.isPrivacyMasked)"
-        guard key != lastImageKey else { return }
-        lastImageKey = key
-        switch store.menuBarIconMode {
-        case .hidden:
-            // Gone from the bar; the dock's and island's menus, and opening
-            // the app again, are the ways back to Settings.
-            item.isVisible = false
-        case .logo:
-            item.isVisible = true
-            button.image = MenuBarIcon.appMark()
-        case .text where !store.isPrivacyMasked:
-            item.isVisible = true
-            button.image = MenuBarIcon.strip(stripItems) ?? MenuBarIcon.appMark()
-        case .meter where store.isPrivacyMasked, .text:
-            // Someone is watching the screen: the mark, not the numbers.
-            item.isVisible = true
-            button.image = MenuBarIcon.appMark()
-        case .meter:
-            item.isVisible = true
-            button.image = MenuBarIcon.render(
-                reading: store.meterReading,
-                style: store.menuBarStyle,
-                level: store.alertLevel,
-                mode: store.meterMode)
+        guard let store, let statusItem, let button = statusItem.button else { return }
+        let entries = entries(for: store)
+        let visible = !entries.isEmpty
+        if statusItem.isVisible != visible { statusItem.isVisible = visible }
+        guard entries != items.map(\.entry) else { return }
+        var previous = Dictionary(uniqueKeysWithValues: items.map { ($0.entry.id, $0) })
+        items = entries.map { entry in
+            if let item = previous.removeValue(forKey: entry.id) {
+                if item.entry == entry { return item }
+                item.reset?.cancel()
+            }
+            return Item(entry: entry, image: image(for: entry))
+        }
+        for item in previous.values { item.reset?.cancel() }
+        tip.hide()
+        tip.name = entries.count == 1 ? entries[0].name : "QuotaBar"
+        button.setAccessibilityLabel(entries.map(\.name).joined(separator: ", "))
+        let figures = entries.compactMap { entry in entry.figure.map { "\(entry.name): \($0)" } }
+        let summary = entries.count == 1 ? entries[0].figure : (figures.isEmpty ? nil : figures.joined(separator: ", "))
+        button.setAccessibilityValue(summary)
+        drawItems(on: button)
+    }
+
+    private func drawItems(on button: NSStatusBarButton) {
+        let images = items.map { item in
+            item.entry.mark == nil ? item.image : MenuBarIcon.withProviderBackground(item.image)
+        }
+        button.image = MenuBarIcon.group(images, for: button)
+    }
+
+    private func image(for entry: Entry) -> NSImage {
+        switch entry.glyph {
+        case .app: return MenuBarIcon.appMark()
+        case .logo: return entry.id.map(MenuBarIcon.providerMark) ?? MenuBarIcon.appMark()
+        case let .text(value): return MenuBarIcon.providerFigure(value, mark: entry.mark)
+        case let .meter(reading, style, level, mode):
+            return MenuBarIcon.providerMeter(mark: entry.mark, reading: reading, style: style, level: level, mode: mode)
         }
     }
 
-    /// A window reset. The glyph stays in the menu bar's own ink — macOS
-    /// draws status items in one colour, and a green one read as an error —
-    /// and refills smoothly from the reading before the reset to the one
-    /// now; the button lights up behind it for a beat, and a highlight runs
-    /// across the glyph's own pixels. Only the meter styles have anything
-    /// to refill.
-    func playReset(from before: MeterReading) {
-        guard !celebrating, let store, let button = item?.button, item?.isVisible == true,
-              store.menuBarIconMode == .meter, !store.isPrivacyMasked
+    /// Refill the meter of the provider that reset. A settings or privacy
+    /// change cancels the animation before the new entry is drawn.
+    func playReset(for id: ProviderID, from before: MeterReading) {
+        guard !Motion.reduced else { return }
+        render()
+        guard let button, let item = items.first(where: { $0.entry.id == id }), item.reset == nil,
+              case let .meter(target, style, level, mode) = item.entry.glyph
         else { return }
-        let target = store.meterReading
-        let style = store.menuBarStyle
-        let level = store.alertLevel
-        let mode = store.meterMode
-        celebrating = true
-        Task { @MainActor [weak self] in
-            if !Motion.reduced {
-                // 60 frames a second for 0.9s: each is a 22pt drawing, cheap
-                // enough that the refill reads as motion, not steps.
-                let frames = 54
-                let start = ProcessInfo.processInfo.systemUptime
-                for frame in 1...frames {
-                    let t = Double(frame) / Double(frames)
-                    let eased = 1 - pow(1 - t, 3)
-                    button.image = MenuBarIcon.render(
-                        reading: Self.blend(before, target, eased), style: style, level: level, mode: mode)
-                    let due = start + 0.9 * t
-                    let wait = due - ProcessInfo.processInfo.systemUptime
-                    if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
-                }
-                Self.shine(on: button)
-                try? await Task.sleep(for: .milliseconds(760))
+        let mark = item.entry.mark
+        item.reset = Task { @MainActor [weak self, weak item, weak button] in
+            let frames = 54
+            let start = ProcessInfo.processInfo.systemUptime
+            for frame in 0...frames {
+                guard !Task.isCancelled, let self, let item, let button else { return }
+                let t = Double(frame) / Double(frames)
+                let eased = 1 - pow(1 - t, 3)
+                item.image = MenuBarIcon.providerMeter(
+                    mark: mark, reading: Self.blend(before, target, eased), style: style, level: level, mode: mode)
+                self.drawItems(on: button)
+                let due = start + 0.9 * Double(frame + 1) / Double(frames)
+                let wait = due - ProcessInfo.processInfo.systemUptime
+                if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
             }
-            guard let self else { return }
-            self.celebrating = false
-            self.lastImageKey = ""
-            self.render()
+            guard !Task.isCancelled, let self, let item, let button else { return }
+            self.shine(on: button, for: item)
+            item.reset = nil
         }
     }
 
     /// The beat after the refill: the button's background brightens and
     /// fades, and a band of light crosses the glyph, masked to its pixels so
     /// only the ink shines.
-    private static func shine(on button: NSStatusBarButton) {
-        guard let image = button.image,
+    private func shine(on button: NSStatusBarButton, for item: Item) {
+        let image = item.image
+        guard let group = button.image, let index = items.firstIndex(where: { $0 === item }),
               let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
         else { return }
         button.wantsLayer = true
@@ -166,7 +203,9 @@ final class StatusItemCoordinator: NSObject {
         let ink = dark ? NSColor.white : NSColor.black
 
         let glow = CALayer()
-        glow.frame = bounds.insetBy(dx: 1, dy: 2)
+        let precedingWidth = items.prefix(index).reduce(CGFloat.zero) { $0 + $1.image.size.width + MenuBarIcon.providerSpacing }
+        let itemX = (bounds.width - group.size.width) / 2 + precedingWidth
+        glow.frame = CGRect(x: itemX, y: 2, width: image.size.width, height: bounds.height - 4)
         glow.cornerRadius = 5
         glow.backgroundColor = ink.withAlphaComponent(0.16).cgColor
         glow.opacity = 0
@@ -179,7 +218,7 @@ final class StatusItemCoordinator: NSObject {
 
         let size = image.size
         let imageFrame = CGRect(
-            x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2,
+            x: itemX, y: (bounds.height - size.height) / 2,
             width: size.width, height: size.height)
         let band = CAGradientLayer()
         band.frame = imageFrame
@@ -219,14 +258,6 @@ final class StatusItemCoordinator: NSObject {
         return reading
     }
 
-    /// The focused provider, or the first three enabled, with figures in
-    /// the used-or-left mode.
-    private static func stripItems(_ store: UsageStore) -> [(id: ProviderID, percent: Double?)] {
-        guard store.menuBarIconMode == .text else { return [] }
-        let ids = store.selected.map { store.displayProviders([$0]) } ?? Array(store.displayProviders(store.enabled).prefix(3))
-        return ids.map { id in (id: id, percent: store.headlinePercent(for: id).map { store.meterMode.shownPercent(fromUsed: $0) }) }
-    }
-
     @objc private func clicked() {
         tip.hide()
         let event = NSApp.currentEvent
@@ -236,23 +267,22 @@ final class StatusItemCoordinator: NSObject {
             MenuPanelController.shared.close()
             showMenu()
         } else {
-            MenuPanelController.shared.toggle(from: item?.button)
+            MenuPanelController.shared.toggle(from: button)
         }
     }
 
-    /// The secondary-click menu: which provider the icon reports, then the
-    /// app's own commands. The icon's choice is its own — the dock, island and
-    /// desktop cards keep their pins — so the menu bar can report Cursor while
-    /// the dock shows every ring.
     private func showMenu() {
-        guard let item, let store else { return }
+        guard let store, let statusItem else { return }
         menuActions = []
         let menu = NSMenu()
-
-        let shown = NSMenuItem(title: L10n.t("Show in Menu Bar", "显示在菜单栏"), action: nil, keyEquivalent: "")
-        shown.submenu = providerMenu(store: store)
-        menu.addItem(shown)
-        if let limits = limitMenu(store: store) { menu.addItem(limits) }
+        add(menu, L10n.t("Menu Bar Settings…", "菜单栏设置…"), "") { SettingsWindow.open(section: .menuBar) }
+        if !store.isPrivacyMasked {
+            for item in items where item.entry.glyph != .logo {
+                if let id = item.entry.id, let limits = limitMenu(for: id, store: store) {
+                    menu.addItem(limits)
+                }
+            }
+        }
         menu.addItem(.separator())
 
         add(menu, L10n.t("Refresh Now", "立即刷新"), "r") { [store] in store.refreshAll() }
@@ -266,44 +296,18 @@ final class StatusItemCoordinator: NSObject {
 
         // Attached for this click only: a menu left on the item would also
         // take over the primary click.
-        item.menu = menu
-        item.button?.performClick(nil)
-        item.menu = nil
+        statusItem.menu = menu
+        statusItem.button?.performClick(nil)
+        statusItem.menu = nil
     }
 
-    /// Automatic, then every enabled provider with its mark and the figure
-    /// the icon would show for it; the current choice is ticked.
-    private func providerMenu(store: UsageStore) -> NSMenu {
-        let menu = NSMenu()
-        let automatic = add(menu, L10n.t("Automatic (fullest limit)", "自动（用得最满的额度）"),
-                            detail: store.hottestProvider?.id.displayName) { [store] in store.selected = nil }
-        automatic.state = store.selected == nil ? .on : .off
-        menu.addItem(.separator())
-        for id in store.displayProviders(store.enabled) {
-            let row = add(menu, store.displayName(for: id), detail: reading(for: id, store: store)) { [store] in store.selected = id }
-            row.state = store.selected.map(store.displayProvider) == id ? .on : .off
-            if let logo = ProviderGlyph.logo(for: id), let image = logo.image.copy() as? NSImage {
-                image.size = NSSize(width: 16, height: 16)
-                // Single-colour marks follow the menu's text colour in light
-                // and dark menus; brand-coloured ones keep their colour.
-                image.isTemplate = logo.isMonochrome
-                row.image = image
-            }
-        }
-        return menu
-    }
-
-    /// Which of the chosen provider's limits the icon stands for, beside the
-    /// choice of provider it goes with — the same choice as double-clicking
-    /// that limit on the provider's card, offered where the icon is. Only
-    /// when one provider is chosen and it has limits to choose between: on
-    /// Automatic the icon reads the fullest limit of all, and nothing here
-    /// would move it.
-    private func limitMenu(store: UsageStore) -> NSMenuItem? {
-        guard let id = store.selected,
-              let windows = store.displayPhase(for: id)?.snapshot?.windows.filter({ $0.usedPercent != nil }), windows.count > 1
+    /// The same per-provider limit choice as double-clicking its card.
+    private func limitMenu(for id: ProviderID, store: UsageStore) -> NSMenuItem? {
+        guard let windows = store.displayPhase(for: id)?.snapshot?.windows.filter({ $0.usedPercent != nil }), windows.count > 1
         else { return nil }
-        let item = NSMenuItem(title: L10n.t("\(id.displayName) Limit Shown", "\(id.displayName) 显示的额度"), action: nil, keyEquivalent: "")
+        let name = store.displayName(for: id)
+        let mode = store.menuBar[id].meterMode ?? store.meterMode
+        let item = NSMenuItem(title: L10n.t("\(name) Limit Shown", "\(name) 显示的额度"), action: nil, keyEquivalent: "")
         let menu = NSMenu()
         let picked = store.pickedHeadlineWindow(for: id)
         let following = windows.contains { $0.id == picked } ? picked : nil
@@ -314,24 +318,12 @@ final class StatusItemCoordinator: NSObject {
         menu.addItem(.separator())
         for window in windows {
             let used = window.usedPercent ?? 0
-            let row = add(menu, window.menuName, detail: QuotaFormat.percent(store.meterMode.shownPercent(fromUsed: used)))
+            let row = add(menu, window.menuName, detail: QuotaFormat.percent(mode.shownPercent(fromUsed: used)))
             { [store] in store.setHeadlineWindow(window.id, for: id) }
             row.state = following == window.id ? .on : .off
         }
         item.submenu = menu
         return item
-    }
-
-    /// "81% left" or "19% used", as the icon counts; a prepaid account's
-    /// balance; a dash before a reading.
-    private func reading(for id: ProviderID, store: UsageStore) -> String {
-        guard let used = store.headlinePercent(for: id) else {
-            return store.balanceFigure(for: id).map { L10n.t("\($0) balance", "余额 \($0)") } ?? "—"
-        }
-        let figure = QuotaFormat.percent(store.meterMode.shownPercent(fromUsed: used))
-        return store.meterMode == .remaining
-            ? L10n.t("\(figure) left", "剩余 \(figure)")
-            : L10n.t("\(figure) used", "已用 \(figure)")
     }
 
     /// Says where an update has got to; every state opens the update card,
@@ -407,8 +399,6 @@ final class StatusItemCoordinator: NSObject {
         item.target = target
         return item
     }
-
-    @objc private func quit() { NSApp.terminate(nil) }
 }
 
 
@@ -421,7 +411,9 @@ final class StatusItemCoordinator: NSObject {
 /// a click, a change of displays, or eight seconds.
 @MainActor
 final class StatusItemTip: NSObject {
+    var name = "QuotaBar"
     private weak var button: NSStatusBarButton?
+    private var trackingArea: NSTrackingArea?
     private var panel: NSPanel?
     private var showTask: Task<Void, Never>?
     private var watch: Timer?
@@ -432,10 +424,20 @@ final class StatusItemTip: NSObject {
 
     func attach(to button: NSStatusBarButton) {
         self.button = button
-        button.addTrackingArea(NSTrackingArea(
-            rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self, userInfo: nil))
+        let trackingArea = NSTrackingArea(
+            rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self, userInfo: nil)
+        self.trackingArea = trackingArea
+        button.addTrackingArea(trackingArea)
         NotificationCenter.default.addObserver(
             self, selector: #selector(hideNotification), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+    }
+
+    func detach() {
+        hide()
+        if let trackingArea { button?.removeTrackingArea(trackingArea) }
+        trackingArea = nil
+        button = nil
+        NotificationCenter.default.removeObserver(self, name: NSApplication.didChangeScreenParametersNotification, object: nil)
     }
 
     @objc private func hideNotification() { hide() }
@@ -472,7 +474,7 @@ final class StatusItemTip: NSObject {
     private func show() {
         guard panel == nil, pointerOverIcon, let window = button?.window, !MenuPanelController.shared.isOpen else { return }
         let label = NSTextField(labelWithString: L10n.t(
-            "QuotaBar — click for usage, right-click for the menu", "QuotaBar — 点击查看用量，右键打开菜单"))
+            "\(name) — click for usage, right-click for the menu", "\(name) — 点击查看用量，右键打开菜单"))
         label.font = .systemFont(ofSize: 12)
         label.textColor = .labelColor
         label.sizeToFit()

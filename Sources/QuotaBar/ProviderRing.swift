@@ -348,15 +348,13 @@ struct ProviderCallout: View {
         pinRow
     }
 
-    /// Where this provider is shown on its own. Each chip is a toggle; the
-    /// menu-bar one is the glyph's selection, the others are the surface's
-    /// pin, and a pinned surface shows this provider and nothing else.
+    /// The menu-bar chip toggles visibility. The other chips set surface pins.
     private var pinRow: some View {
         VStack(alignment: .leading, spacing: Design.space1 + 2) {
-            CapsLabel(L10n.t("PIN TO", "钉到"))
+            CapsLabel(L10n.t("DISPLAY", "显示位置"))
             HStack(spacing: Design.space1 + 2) {
-                pinChip(L10n.t("Menu bar", "菜单栏"), on: store.selected.map(store.displayProvider) == id) {
-                    store.selected = store.selected.map(store.displayProvider) == id ? nil : id
+                pinChip(L10n.t("Menu bar", "菜单栏"), on: store.isShownInMenuBar(id)) {
+                    store.setShownInMenuBar(!store.isShownInMenuBar(id), for: id)
                 }
                 pinChip(L10n.t("Island", "刘海岛"), on: store.islandPin.map(store.displayProvider) == id) {
                     store.setIslandPin(store.islandPin.map(store.displayProvider) == id ? nil : id)

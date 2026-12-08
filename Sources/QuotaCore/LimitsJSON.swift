@@ -46,6 +46,7 @@ public enum LimitsJSON {
                             entry["leftPercent"] = snapshot.xSubscription == nil ? ((100 - used) * 10).rounded() / 10 : 100 - used
                         }
                         if let resetsAt = window.resetsAt { entry["resetsAt"] = iso.string(from: resetsAt) }
+                        if let expiresAt = window.expiresAt { entry["expiresAt"] = iso.string(from: expiresAt) }
                         if let seconds = window.windowSeconds { entry["windowSeconds"] = seconds }
                         if let scope = window.scope { entry["scope"] = scope }
                         if let detail = window.detail { entry["detail"] = detail }

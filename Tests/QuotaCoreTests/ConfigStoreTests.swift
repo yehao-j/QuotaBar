@@ -152,6 +152,42 @@ final class ConfigStoreTests: XCTestCase {
 
     // MARK: Preferences
 
+    func testLegacyMenuBarPreferencesKeepTheirDefaults() throws {
+        try write("""
+        {"enabled":["codex","claude"],"selected":"claude","menuBarIconMode":"text",
+         "menuBarStyle":"ring","meterMode":"used"}
+        """)
+        let store = ConfigStore(fileURL: fileURL, credentials: MemoryCredentialStorage())
+
+        XCTAssertEqual(store.menuBar.defaultDisplay, .text)
+        XCTAssertEqual(store.menuBar.visibleProviders(store.enabledProviders), [.codex, .claude])
+        XCTAssertTrue(store.menuBar[.codex].showsLogo)
+        XCTAssertEqual(store.menuBarStyle, .ring)
+        XCTAssertEqual(store.meterMode, .used)
+    }
+
+    func testMenuBarOrderAndProviderOverridesRoundTripIndependently() {
+        let keychain = MemoryCredentialStorage()
+        let first = ConfigStore(fileURL: fileURL, credentials: keychain)
+        let enabled: [ProviderID] = [.codex, .claude, .cursor]
+        first.setEnabled(.cursor, true)
+        var preferences = first.menuBar
+        preferences[.codex] = ProviderMenuBarPreferences(display: .meter, style: .battery, meterMode: .used, showsLogo: false)
+        preferences[.claude] = ProviderMenuBarPreferences(isVisible: false, display: .logo)
+        preferences.move(.cursor, by: -2, among: enabled)
+        preferences.move(.claude, by: -1, among: [.codex, .claude])
+        first.menuBar = preferences
+
+        let second = ConfigStore(fileURL: fileURL, credentials: keychain)
+        XCTAssertEqual(second.menuBar, preferences)
+        XCTAssertEqual(second.enabledProviders, enabled)
+        XCTAssertEqual(second.menuBar.orderedProviders(enabled), [.cursor, .claude, .codex])
+        XCTAssertEqual(second.menuBar.visibleProviders(enabled), [.cursor, .codex])
+        XCTAssertEqual(second.menuBar[.cursor], ProviderMenuBarPreferences())
+        XCTAssertFalse(second.menuBar[.codex].showsLogo)
+        XCTAssertTrue(second.menuBar[.claude].showsLogo)
+    }
+
     func testRoundTripsPreferences() throws {
         let keychain = MemoryCredentialStorage()
         let first = ConfigStore(fileURL: fileURL, credentials: keychain)
