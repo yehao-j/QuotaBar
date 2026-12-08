@@ -42,6 +42,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static func keyEquivalentMenu() -> NSMenu {
         let main = NSMenu()
 
+        // ⌘Q quits from anywhere the app is frontmost — the status item's
+        // menu and the panel's menu carry the same shortcut, but only while
+        // they are open.
+        let app = NSMenu(title: "QuotaBar")
+        let quit = app.addItem(
+            withTitle: L10n.t("Quit QuotaBar", "退出 QuotaBar"),
+            action: #selector(NSApplication.terminate(_:)),
+            keyEquivalent: "q")
+        quit.target = NSApp
+        let appItem = NSMenuItem()
+        appItem.submenu = app
+        main.addItem(appItem)
+
         let edit = NSMenu(title: L10n.t("Edit", "编辑"))
         edit.addItem(withTitle: L10n.t("Undo", "撤销"), action: Selector(("undo:")), keyEquivalent: "z")
         edit.addItem(withTitle: L10n.t("Redo", "重做"), action: Selector(("redo:")), keyEquivalent: "Z")
