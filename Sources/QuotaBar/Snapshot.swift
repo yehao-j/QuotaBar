@@ -906,7 +906,7 @@ enum Snapshot {
 
         // The Settings picker itself. `SettingsView` as a whole cannot be
         // rendered (it assigns @State from onAppear), but this component can.
-        let picker = MenuBarStylePicker(selection: .grid, mode: .remaining, onSelect: { _ in })
+        let picker = MenuBarStylePicker(selection: .constant(.grid), defaultStyle: .dualBar, mode: .remaining)
             .frame(width: 420)
             .padding(16)
         render(picker, to: base, name: "icon-picker", backing: Color(hex: "F5F5F5"))

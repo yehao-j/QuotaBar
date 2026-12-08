@@ -288,16 +288,18 @@ struct WindowChrome: NSViewRepresentable {
 struct SettingRow<Control: View>: View {
     private let title: String
     private let caption: String?
+    private let alignment: VerticalAlignment
     private let control: Control
 
-    init(_ title: String, caption: String? = nil, @ViewBuilder control: () -> Control) {
+    init(_ title: String, caption: String? = nil, alignment: VerticalAlignment = .top, @ViewBuilder control: () -> Control) {
         self.title = title
         self.caption = caption
+        self.alignment = alignment
         self.control = control()
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: Design.space3) {
+        HStack(alignment: alignment, spacing: Design.space3) {
             // The explanation waits behind a question mark: under the title it
             // wrapped in the narrow label column and made every row look uneven.
             HStack(spacing: Design.space1) {
@@ -309,7 +311,7 @@ struct SettingRow<Control: View>: View {
                 }
             }
             .frame(width: Design.labelColumn, alignment: .leading)
-            .padding(.top, Design.rowLabelInset)
+            .padding(.top, alignment == .top ? Design.rowLabelInset : 0)
 
             control
                 .frame(maxWidth: .infinity, alignment: .leading)

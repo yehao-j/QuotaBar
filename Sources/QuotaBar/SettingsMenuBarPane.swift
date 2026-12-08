@@ -35,7 +35,7 @@ struct MenuBarPane: View {
     private var defaults: some View {
         Group {
             let display = L10n.t("Default format", "默认格式")
-            SettingRow(display) {
+            SettingRow(display, alignment: .center) {
                 Picker(display, selection: Binding(
                     get: { store.menuBar.defaultDisplay },
                     set: { value in store.updateMenuBar { $0.defaultDisplay = value } }))
@@ -48,7 +48,7 @@ struct MenuBarPane: View {
                 .fixedSize()
             }
             let style = L10n.t("Default meter", "默认用量图标")
-            SettingRow(style) {
+            SettingRow(style, alignment: .center) {
                 Picker(style, selection: Binding(get: { store.menuBarStyle }, set: { store.setMenuBarStyle($0) })) {
                     ForEach(MenuBarStyle.allCases) { value in
                         Text(value.displayName).tag(value)
@@ -128,7 +128,7 @@ struct MenuBarPane: View {
             }
 
             if expanded == id {
-                providerOptions(id, display: display)
+                providerOptions(id, display: display, mode: mode)
                     .padding(.leading, Design.space6)
                     .padding(.bottom, Design.space1)
             }
@@ -150,10 +150,10 @@ struct MenuBarPane: View {
         .disabled(disabled)
     }
 
-    private func providerOptions(_ id: ProviderID, display: ProviderMenuBarDisplay) -> some View {
+    private func providerOptions(_ id: ProviderID, display: ProviderMenuBarDisplay, mode: MeterMode) -> some View {
         VStack(alignment: .leading, spacing: Design.space2) {
             let format = L10n.t("Format", "显示格式")
-            SettingRow(format) {
+            SettingRow(format, alignment: .center) {
                 Picker(format, selection: preference(id, \.display)) {
                     Text(inherits(store.menuBar.defaultDisplay.displayName)).tag(nil as ProviderMenuBarDisplay?)
                     ForEach(ProviderMenuBarDisplay.allCases) { value in
@@ -164,27 +164,20 @@ struct MenuBarPane: View {
                 .fixedSize()
             }
             if display == .meter {
-                let style = L10n.t("Meter style", "图标样式")
-                SettingRow(style) {
-                    Picker(style, selection: preference(id, \.style)) {
-                        Text(inherits(store.menuBarStyle.displayName)).tag(nil as MenuBarStyle?)
-                        ForEach(MenuBarStyle.allCases) { value in
-                            Text(value.displayName).tag(Optional(value))
-                        }
-                    }
-                    .labelsHidden()
-                    .fixedSize()
-                }
+                MenuBarStyleDisclosure(
+                    selection: preference(id, \.style),
+                    defaultStyle: store.menuBarStyle,
+                    mode: mode)
             }
             if display != .logo {
                 let logo = L10n.t("Show provider logo", "显示服务商 Logo")
-                SettingRow(logo) {
+                SettingRow(logo, alignment: .center) {
                     GlassSwitch(isOn: preference(id, \.showsLogo))
                         .accessibilityLabel(logo)
                 }
-                let mode = L10n.t("Shows", "用量口径")
-                SettingRow(mode) {
-                    Picker(mode, selection: preference(id, \.meterMode)) {
+                let usage = L10n.t("Shows", "用量口径")
+                SettingRow(usage, alignment: .center) {
+                    Picker(usage, selection: preference(id, \.meterMode)) {
                         Text(inherits(store.meterMode.displayName)).tag(nil as MeterMode?)
                         ForEach(MeterMode.allCases) { value in
                             Text(value.displayName).tag(Optional(value))
@@ -216,5 +209,90 @@ struct MenuBarPane: View {
         case .text: MenuBarIcon.providerFigure(mode.shownPercent(fromUsed: 34), mark: mark)
         case .meter: MenuBarIcon.providerMeter(mark: mark, reading: MeterReading(short: 18, long: 34), style: style, mode: mode)
         }
+    }
+}
+
+private struct MenuBarStyleDisclosure: View {
+    @Binding var selection: MenuBarStyle?
+    let defaultStyle: MenuBarStyle
+    let mode: MeterMode
+    @State private var isExpanded = false
+
+    var body: some View {
+        let label = L10n.t("Meter style", "图标样式")
+        let currentStyle = (selection ?? defaultStyle).displayName
+        VStack(alignment: .leading, spacing: Design.space2) {
+            SettingRow(label, alignment: .center) {
+                Button {
+                    isExpanded.toggle()
+                } label: {
+                    HStack(spacing: Design.space2) {
+                        Text(currentStyle)
+                            .font(.system(size: 13))
+                        Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 12)
+                    }
+                    .frame(minHeight: Design.fieldHeight)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(label)
+                .accessibilityValue(currentStyle)
+                .accessibilityHint(isExpanded ? L10n.t("Collapse styles", "收起样式") : L10n.t("Expand styles", "展开样式"))
+            }
+            if isExpanded {
+                MenuBarStylePicker(selection: $selection, defaultStyle: defaultStyle, mode: mode)
+            }
+        }
+    }
+}
+
+struct MenuBarStylePicker: View {
+    @Binding var selection: MenuBarStyle?
+    let defaultStyle: MenuBarStyle
+    let mode: MeterMode
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: Design.space2), count: 4)
+
+    var body: some View {
+        LazyVGrid(columns: columns, spacing: Design.space2) {
+            ForEach(MenuBarStyle.allCases) { style in
+                let caption = style.steps.map { L10n.t("\($0) steps", "\($0) 格") } ?? L10n.t("continuous", "连续")
+                tile(style, title: style.displayName, caption: caption)
+            }
+            tile(nil, title: L10n.t("Follow default", "跟随默认"), caption: defaultStyle.displayName)
+        }
+    }
+
+    private func tile(_ style: MenuBarStyle?, title: String, caption: String) -> some View {
+        let selected = style == selection
+        return Button {
+            selection = style
+        } label: {
+            VStack(spacing: Design.space1) {
+                Image(nsImage: MenuBarIcon.render(percent: 34, style: style ?? defaultStyle, mode: mode))
+                    .frame(height: 22)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.system(size: 10))
+                    .lineLimit(1)
+                Text(caption)
+                    .font(.system(size: 9))
+                    .foregroundStyle(selected ? Design.ink.opacity(0.7) : .secondary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, Design.space2)
+            .background(
+                RoundedRectangle(cornerRadius: Design.radiusTile, style: .continuous)
+                    .fill(selected ? Design.accent : Design.surfaceStrong))
+            .foregroundStyle(selected ? Design.ink : Color.primary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(TileButtonStyle())
+        .accessibilityLabel(title)
+        .accessibilityValue(caption)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
