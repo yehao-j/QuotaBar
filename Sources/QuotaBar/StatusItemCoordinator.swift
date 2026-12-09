@@ -135,11 +135,28 @@ final class StatusItemCoordinator: NSObject {
         for item in previous.values { item.reset?.cancel() }
         tip.hide()
         tip.name = entries.count == 1 ? entries[0].name : "QuotaBar"
+        tip.rows = tipRows(for: entries, store: store)
         button.setAccessibilityLabel(entries.map(\.name).joined(separator: ", "))
         let figures = entries.compactMap { entry in entry.figure.map { "\(entry.name): \($0)" } }
         let summary = entries.count == 1 ? entries[0].figure : (figures.isEmpty ? nil : figures.joined(separator: ", "))
         button.setAccessibilityValue(summary)
         drawItems(on: button)
+    }
+
+    /// What the hint over the icon lists: every limit of every provider the
+    /// item stands for — Codex's session beside its week — with what is left
+    /// of each, whatever the icon itself shows.
+    private func tipRows(for entries: [Entry], store: UsageStore) -> [StatusItemTip.Row] {
+        entries.flatMap { entry -> [StatusItemTip.Row] in
+            guard let id = entry.id,
+                  let windows = store.displayPhase(for: id)?.snapshot?.ownWindows, !windows.isEmpty
+            else { return [] }
+            let limits = windows.map { window in
+                StatusItemTip.Row(title: window.menuName,
+                                  figure: MeterMode.remaining.figureText(fromUsed: window.usedPercent ?? 0))
+            }
+            return [StatusItemTip.Row(title: entry.name, figure: nil, isHeader: true)] + limits
+        }
     }
 
     private func drawItems(on button: NSStatusBarButton) {
@@ -411,7 +428,18 @@ final class StatusItemCoordinator: NSObject {
 /// a click, a change of displays, or eight seconds.
 @MainActor
 final class StatusItemTip: NSObject {
+    /// One line of the hint: a provider's name, or one of its limits with
+    /// what is left of it.
+    struct Row {
+        var title: String
+        var figure: String?
+        var isHeader = false
+    }
+
     var name = "QuotaBar"
+    /// Every limit of every provider, grouped under its name; the click hint
+    /// when there is no reading to show.
+    var rows: [Row] = []
     private weak var button: NSStatusBarButton?
     private var trackingArea: NSTrackingArea?
     private var panel: NSPanel?
@@ -473,20 +501,14 @@ final class StatusItemTip: NSObject {
 
     private func show() {
         guard panel == nil, pointerOverIcon, let window = button?.window, !MenuPanelController.shared.isOpen else { return }
-        let label = NSTextField(labelWithString: L10n.t(
-            "\(name) — click for usage, right-click for the menu", "\(name) — 点击查看用量，右键打开菜单"))
-        label.font = .systemFont(ofSize: 12)
-        label.textColor = .labelColor
-        label.sizeToFit()
-        let size = NSSize(width: label.frame.width + 16, height: label.frame.height + 8)
-        label.frame.origin = NSPoint(x: 8, y: 4)
+        let (lines, size) = rows.isEmpty ? hintLines() : usageLines()
 
         let content = NSVisualEffectView(frame: NSRect(origin: .zero, size: size))
         content.material = .toolTip
         content.state = .active
         content.wantsLayer = true
         content.layer?.cornerRadius = 6
-        content.addSubview(label)
+        content.addSubview(lines)
 
         let screen = window.screen ?? NSScreen.main
         var origin = NSPoint(x: window.frame.midX - size.width / 2, y: window.frame.minY - size.height - 4)
@@ -512,5 +534,72 @@ final class StatusItemTip: NSObject {
                 if !self.pointerOverIcon || Date().timeIntervalSince(self.shownAt) > Self.lifetime { self.hide() }
             }
         }
+    }
+
+    private func hintLines() -> (view: NSView, size: NSSize) {
+        let label = NSTextField(labelWithString: L10n.t(
+            "\(name) — click for usage, right-click for the menu", "\(name) — 点击查看用量，右键打开菜单"))
+        label.font = .systemFont(ofSize: 12)
+        label.textColor = .labelColor
+        label.sizeToFit()
+        let size = NSSize(width: label.frame.width + 16, height: label.frame.height + 8)
+        label.frame.origin = NSPoint(x: 8, y: 4)
+        let view = NSView(frame: NSRect(origin: .zero, size: size))
+        view.addSubview(label)
+        return (view, size)
+    }
+
+    /// The rows as two columns: names down the left, what is left down the
+    /// right, every figure ending on the same edge.
+    private func usageLines() -> (view: NSView, size: NSSize) {
+        let font = NSFont.systemFont(ofSize: 12)
+        let headerFont = NSFont.systemFont(ofSize: 12, weight: .semibold)
+        let inset = NSSize(width: 10, height: 7)
+        let indent: CGFloat = 10
+        let columnGap: CGFloat = 20
+        let rowSpacing: CGFloat = 2
+        let groupSpacing: CGFloat = 7
+
+        func field(_ text: String, _ font: NSFont, _ color: NSColor) -> NSTextField {
+            let field = NSTextField(labelWithString: text)
+            field.font = font
+            field.textColor = color
+            field.sizeToFit()
+            return field
+        }
+
+        let names = rows.map { row in
+            field(row.title, row.isHeader ? headerFont : font, row.isHeader ? .labelColor : .secondaryLabelColor)
+        }
+        let figures = rows.map { row in row.figure.map { field($0, font, .labelColor) } }
+        let rowHeight = names.map(\.frame.height).max() ?? 0
+        let nameWidth = zip(rows, names).map { row, name in
+            (row.isHeader ? 0 : indent) + name.frame.width
+        }.max() ?? 0
+        let figureWidth = figures.compactMap { $0?.frame.width }.max() ?? 0
+        var height = inset.height * 2
+        for (index, row) in rows.enumerated() {
+            if index > 0 { height += row.isHeader ? groupSpacing : rowSpacing }
+            height += rowHeight
+        }
+        let size = NSSize(
+            width: inset.width * 2 + nameWidth + (figureWidth > 0 ? columnGap + figureWidth : 0),
+            height: height)
+
+        let view = NSView(frame: NSRect(origin: .zero, size: size))
+        var top = inset.height
+        for (index, row) in rows.enumerated() {
+            if index > 0 { top += row.isHeader ? groupSpacing : rowSpacing }
+            let y = size.height - top - rowHeight
+            let name = names[index]
+            name.frame.origin = NSPoint(x: inset.width + (row.isHeader ? 0 : indent), y: y)
+            view.addSubview(name)
+            if let figure = figures[index] {
+                figure.frame.origin = NSPoint(x: size.width - inset.width - figure.frame.width, y: y)
+                view.addSubview(figure)
+            }
+            top += rowHeight
+        }
+        return (view, size)
     }
 }
