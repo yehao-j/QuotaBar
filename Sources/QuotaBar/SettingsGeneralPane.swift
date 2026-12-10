@@ -21,9 +21,7 @@ struct GeneralPane: View {
             SettingRow(L10n.t("Interval", "间隔")) {
                 HStack(spacing: Design.space3) {
                     GlassSegmented(
-                        // Nothing under five minutes: Anthropic's usage
-                        // endpoint rate-limits tighter polling.
-                        options: [5, 15, 30].map {
+                        options: [QuotaConfig.minimumRefreshMinutes, 5, 15, 30].map {
                             (value: $0, label: L10n.t("\($0)m", "\($0) 分"))
                         },
                         selection: store.refreshMinutes,

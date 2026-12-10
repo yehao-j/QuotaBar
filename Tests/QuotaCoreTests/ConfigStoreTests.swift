@@ -225,12 +225,12 @@ final class ConfigStoreTests: XCTestCase {
         L10n.override = .system
     }
 
-    /// Five minutes at least: tighter polling gets Anthropic's usage
-    /// endpoint to rate-limit the account.
-    func testRefreshIntervalIsAtLeastFiveMinutes() {
+    func testRefreshIntervalIsAtLeastTwoMinutes() {
         let store = ConfigStore(fileURL: fileURL, credentials: MemoryCredentialStorage())
         store.refreshMinutes = 0
-        XCTAssertEqual(store.refreshMinutes, 5)
+        XCTAssertEqual(store.refreshMinutes, 2)
+        let reloaded = ConfigStore(fileURL: fileURL, credentials: MemoryCredentialStorage())
+        XCTAssertEqual(reloaded.refreshMinutes, 2)
         store.refreshMinutes = 15
         XCTAssertEqual(store.refreshMinutes, 15)
     }

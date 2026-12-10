@@ -160,9 +160,6 @@ public struct QuotaConfig: Codable, Sendable, Equatable {
         // happen from a hand-edited config, or from running an older build
         // after a newer one wrote a value it does not know.
         enabled = QuotaConfig.decodeProviders(from: container) ?? defaults.enabled
-        // Five minutes at least: codex-island found Anthropic's usage
-        // endpoint rate-limits anything tighter, and a 1-minute setting from
-        // an older build is lifted rather than kept.
         refreshMinutes = QuotaConfig.clampRefresh(
             (try? container.decodeIfPresent(Int.self, forKey: .refreshMinutes)) ?? defaults.refreshMinutes)
         menuBarStyle = QuotaConfig.decodeEnum(from: container, forKey: .menuBarStyle)
@@ -234,7 +231,7 @@ public struct QuotaConfig: Codable, Sendable, Equatable {
         hasLegacyCredentialKey = container.contains(.legacyCredentials)
     }
 
-    public static let minimumRefreshMinutes = 5
+    public static let minimumRefreshMinutes = 2
 
     public static func clampRefresh(_ minutes: Int) -> Int {
         max(minimumRefreshMinutes, min(minutes, 24 * 60))

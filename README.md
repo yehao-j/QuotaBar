@@ -238,7 +238,7 @@ No credentials, no account names. From a terminal, the same limits without the a
 3. Manual providers: open Settings → **Providers**, paste the token described under the
    row, then **Test connection** — it bypasses every cache and asks the source directly.
 
-The panel refreshes every 5, 15 or 30 minutes, on wake, and when the network comes back;
+The panel refreshes every 2, 5, 15 or 30 minutes, on wake, and when the network comes back;
 the footer's button refreshes everything at once. Upgrading from a build that stored
 credentials in `config.json`? They are moved into the keychain on first launch and erased
 from the file.

@@ -29,8 +29,7 @@ public struct CloudReadings: Sendable {
     /// When the Mac wrote this. Moves even when no figure did, so the phone
     /// can tell a Mac that is quiet from one that is off.
     public var updatedAt: Date
-    /// How often this Mac reads its providers — the owner's 5, 15 or 30
-    /// minutes. A figure is at most this old when the Mac is up.
+    /// How often this Mac is set to refresh its provider readings.
     public var refreshSeconds: Int
     /// The currency the Mac shows spend in, and its rate.
     public var money: CloudMoney

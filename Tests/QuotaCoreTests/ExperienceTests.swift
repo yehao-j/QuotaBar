@@ -75,9 +75,9 @@ final class ExperiencePrefsTests: XCTestCase {
         XCTAssertEqual(prefs.currency, "USD")
     }
 
-    func testRefreshIsAtLeastFiveMinutes() throws {
+    func testRefreshIsAtLeastTwoMinutes() throws {
         let config = try JSONDecoder().decode(QuotaConfig.self, from: Data(#"{"refreshMinutes":1}"#.utf8))
-        XCTAssertEqual(config.refreshMinutes, 5)
+        XCTAssertEqual(config.refreshMinutes, 2)
         XCTAssertEqual(QuotaConfig.clampRefresh(30), 30)
     }
 
