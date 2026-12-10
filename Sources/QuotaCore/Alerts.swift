@@ -9,17 +9,6 @@ public enum AlertLevel: Int, Comparable, Sendable, Codable {
         lhs.rawValue < rhs.rawValue
     }
 
-    /// Tints for the menu-bar glyph. Deeper than the system alert colours on
-    /// purpose: a 22pt glyph is mostly antialiased edges, and a light red
-    /// washes out to pink against the menu bar.
-    public var hex: String? {
-        switch self {
-        case .none: nil
-        case .warning: "D97706"
-        case .critical: "DC2626"
-        }
-    }
-
     public var displayName: String {
         switch self {
         case .none: L10n.t("Normal", "正常")

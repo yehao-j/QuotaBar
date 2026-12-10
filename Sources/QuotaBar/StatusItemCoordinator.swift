@@ -9,7 +9,7 @@ final class StatusItemCoordinator: NSObject {
         case app
         case logo
         case text(Double?)
-        case meter(MeterReading, MenuBarStyle, AlertLevel, MeterMode)
+        case meter(MeterReading, MenuBarStyle, MeterMode)
     }
 
     private struct Entry: Equatable {
@@ -107,10 +107,7 @@ final class StatusItemCoordinator: NSObject {
             case .meter:
                 let reading = store.meterReading(for: id)
                 let style = preferences.style ?? store.menuBarStyle
-                // Keep the grouped items in system ink until a limit is critical.
-                let alert = store.alertSettings.level(for: reading.headline ?? 0)
-                let level: AlertLevel = alert == .critical ? .critical : .none
-                return Entry(id: id, name: name, glyph: .meter(reading, style, level, mode),
+                return Entry(id: id, name: name, glyph: .meter(reading, style, mode),
                              figure: reading.headline.map { mode.figureText(fromUsed: $0) }, mark: mark)
             }
         }
@@ -163,7 +160,7 @@ final class StatusItemCoordinator: NSObject {
         let images = items.map { item in
             item.entry.mark == nil ? item.image : MenuBarIcon.withProviderBackground(item.image)
         }
-        button.image = MenuBarIcon.group(images, for: button)
+        button.image = MenuBarIcon.group(images)
     }
 
     private func image(for entry: Entry) -> NSImage {
@@ -171,8 +168,8 @@ final class StatusItemCoordinator: NSObject {
         case .app: return MenuBarIcon.appMark()
         case .logo: return entry.id.map(MenuBarIcon.providerMark) ?? MenuBarIcon.appMark()
         case let .text(value): return MenuBarIcon.providerFigure(value, mark: entry.mark)
-        case let .meter(reading, style, level, mode):
-            return MenuBarIcon.providerMeter(mark: entry.mark, reading: reading, style: style, level: level, mode: mode)
+        case let .meter(reading, style, mode):
+            return MenuBarIcon.providerMeter(mark: entry.mark, reading: reading, style: style, mode: mode)
         }
     }
 
@@ -182,7 +179,7 @@ final class StatusItemCoordinator: NSObject {
         guard !Motion.reduced else { return }
         render()
         guard let button, let item = items.first(where: { $0.entry.id == id }), item.reset == nil,
-              case let .meter(target, style, level, mode) = item.entry.glyph
+              case let .meter(target, style, mode) = item.entry.glyph
         else { return }
         let mark = item.entry.mark
         item.reset = Task { @MainActor [weak self, weak item, weak button] in
@@ -193,7 +190,7 @@ final class StatusItemCoordinator: NSObject {
                 let t = Double(frame) / Double(frames)
                 let eased = 1 - pow(1 - t, 3)
                 item.image = MenuBarIcon.providerMeter(
-                    mark: mark, reading: Self.blend(before, target, eased), style: style, level: level, mode: mode)
+                    mark: mark, reading: Self.blend(before, target, eased), style: style, mode: mode)
                 self.drawItems(on: button)
                 let due = start + 0.9 * Double(frame + 1) / Double(frames)
                 let wait = due - ProcessInfo.processInfo.systemUptime

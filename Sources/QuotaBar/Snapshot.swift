@@ -804,18 +804,17 @@ enum Snapshot {
 
         render(sheet, to: base, name: "icon-styles", backing: Color(hex: "F5F5F5"))
 
-        // Alert states across levels — this is where an empty meter and a full
-        // one can end up looking the same.
-        let alertSheet = VStack(alignment: .leading, spacing: 10) {
-            ForEach([AlertLevel.none, .warning, .critical], id: \.rawValue) { level in
+        // Provider icons and their grid meters through the low-quota range.
+        let quotaSheet = VStack(alignment: .leading, spacing: 10) {
+            ForEach(MeterMode.allCases) { mode in
                 HStack(spacing: 0) {
-                    Text(level.displayName)
+                    Text(mode.displayName)
                         .font(.system(size: 11, weight: .semibold))
                         .frame(width: 60, alignment: .leading)
-                    ForEach([0.0, 25.0, 50.0, 75.0, 100.0], id: \.self) { used in
+                    ForEach([0.0, 50.0, 80.0, 95.0, 100.0], id: \.self) { used in
                         VStack(spacing: 2) {
-                            Image(nsImage: MenuBarIcon.render(
-                                percent: used, style: .grid, level: level, mode: .remaining))
+                            Image(nsImage: MenuBarIcon.providerMeter(
+                                mark: .codex, reading: MeterReading(long: used), style: .grid, mode: mode))
                                 .frame(width: 44, height: 22)
                             Text("用\(Int(used))%")
                                 .font(.system(size: 8))
@@ -829,7 +828,7 @@ enum Snapshot {
                 .foregroundStyle(.secondary)
         }
         .padding(16)
-        render(alertSheet, to: base, name: "icon-alerts", backing: Color(hex: "F5F5F5"))
+        render(quotaSheet, to: base, name: "icon-alerts", backing: Color(hex: "F5F5F5"))
 
         // Glanceability comparison: can you read the proportion without
         // consciously counting?

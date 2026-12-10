@@ -3,8 +3,7 @@ import CoreText
 import SwiftUI
 import QuotaCore
 
-/// Renders the dynamic menu-bar icon in the user-selected style.
-/// Template (monochrome) normally; tinted orange/red while an alert is active.
+/// Renders template icons in the user-selected style for light and dark menu bars.
 enum MenuBarIcon {
     static let providerSpacing: CGFloat = 11
     private static let logoUsageSpacing: CGFloat = 8
@@ -12,34 +11,27 @@ enum MenuBarIcon {
     private static let badgeSize: CGFloat = 16
 
     @MainActor
-    static func group(_ images: [NSImage], for button: NSStatusBarButton) -> NSImage? {
+    static func group(_ images: [NSImage]) -> NSImage? {
         guard let first = images.first else { return nil }
         guard images.count > 1 else { return first }
         let height = images.map(\.size.height).max() ?? first.size.height
         let width = images.reduce(0) { $0 + $1.size.width } + CGFloat(images.count - 1) * providerSpacing
-        let allTemplate = images.allSatisfy(\.isTemplate)
-        let group = NSImage(size: NSSize(width: width, height: height), flipped: false) { [weak button] _ in
-            let dark = button?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            let ink = dark ? NSColor.white : NSColor.black
+        let group = NSImage(size: NSSize(width: width, height: height), flipped: false) { _ in
             var x: CGFloat = 0
             for (index, image) in images.enumerated() {
                 if index > 0 {
                     let divider = NSRect(x: x + (providerSpacing - 1) / 2, y: (height - 10) / 2, width: 1, height: 10)
-                    (allTemplate ? NSColor.black : ink).withAlphaComponent(0.20).setFill()
+                    NSColor.black.withAlphaComponent(0.20).setFill()
                     NSBezierPath(roundedRect: divider, xRadius: 0.5, yRadius: 0.5).fill()
                     x += providerSpacing
                 }
                 let rect = NSRect(x: x, y: (height - image.size.height) / 2, width: image.size.width, height: image.size.height)
                 image.draw(in: rect)
-                if !allTemplate, image.isTemplate {
-                    ink.setFill()
-                    rect.fill(using: .sourceIn)
-                }
                 x += image.size.width
             }
             return true
         }
-        group.isTemplate = allTemplate
+        group.isTemplate = true
         group.cacheMode = .never
         return group
     }
@@ -98,10 +90,10 @@ enum MenuBarIcon {
 
     @MainActor
     static func providerMeter(
-        mark: ProviderID?, reading: MeterReading, style: MenuBarStyle, level: AlertLevel = .none, mode: MeterMode
+        mark: ProviderID?, reading: MeterReading, style: MenuBarStyle, mode: MeterMode
     ) -> NSImage {
-        let meter = render(reading: reading, style: style, level: level, mode: mode)
-        return addingMark(mark, to: meter, tint: level.hex.map { NSColor(hex: $0) })
+        let meter = render(reading: reading, style: style, mode: mode)
+        return addingMark(mark, to: meter)
     }
 
     @MainActor
@@ -112,7 +104,7 @@ enum MenuBarIcon {
     }
 
     @MainActor
-    private static func addingMark(_ id: ProviderID?, to content: NSImage, tint: NSColor? = nil) -> NSImage {
+    private static func addingMark(_ id: ProviderID?, to content: NSImage) -> NSImage {
         guard let id else { return content }
         let badge = providerMark(id)
         let meterX = badge.size.width + logoUsageSpacing
@@ -120,10 +112,6 @@ enum MenuBarIcon {
         let image = NSImage(size: size, flipped: false) { _ in
             let badgeRect = NSRect(origin: NSPoint(x: 0, y: (size.height - badge.size.height) / 2), size: badge.size)
             badge.draw(in: badgeRect)
-            if let tint {
-                tint.setFill()
-                badgeRect.fill(using: .sourceIn)
-            }
             content.draw(at: NSPoint(x: meterX, y: 0), from: .zero, operation: .sourceOver, fraction: 1)
             return true
         }
@@ -156,32 +144,21 @@ enum MenuBarIcon {
     static func render(
         percent: Double?,
         style: MenuBarStyle,
-        level: AlertLevel = .none,
         mode: MeterMode = .remaining) -> NSImage
     {
         render(
             reading: MeterReading(long: percent),
             style: style,
-            level: level,
             mode: mode)
     }
 
     static func render(
         reading: MeterReading,
         style: MenuBarStyle,
-        level: AlertLevel = .none,
         mode: MeterMode = .remaining) -> NSImage
     {
-        let ink: NSColor = level.hex.map { NSColor(hex: $0) } ?? .black
+        let ink = NSColor.black
         let trackInk = ink.withAlphaComponent(0.35)
-
-        if style.showsBothHorizons {
-            let image = style == .dualBar
-                ? renderDualBar(reading, ink: ink, track: trackInk, mode: mode)
-                : renderDual(reading, ink: ink, track: trackInk, mode: mode)
-            image.isTemplate = level == .none
-            return image
-        }
 
         let percent = reading.headline
         // No reading at all stays empty in both modes: a full bar would claim
@@ -201,16 +178,12 @@ enum MenuBarIcon {
         case .gauge: image = renderGauge(shown, ink: ink, track: trackInk)
         case .ticks: image = renderTicks(shown, ink: ink, track: trackInk)
         }
-        image.isTemplate = level == .none
+        image.isTemplate = true
         return image
     }
 
     /// Draws an unlit cell as an outline instead of a faint fill.
-    ///
-    /// A faint fill is only distinguishable from a lit one by its alpha, and
-    /// once the glyph is tinted for an alert both read as "a coloured block":
-    /// an exhausted quota (nothing lit) looked identical to a full one. An
-    /// outline is unambiguous at any colour or size.
+    /// The outline distinguishes empty and filled cells at menu-bar size.
     private static func strokeCell(_ path: NSBezierPath, _ ink: NSColor) {
         // Heavy enough to survive antialiasing at 22pt; any lighter and an
         // empty meter reads as a blank menu bar.
