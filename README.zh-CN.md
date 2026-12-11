@@ -16,7 +16,7 @@
 [![License](https://img.shields.io/badge/license-MIT-black)](LICENSE)
 
 QuotaBar 是一款 macOS 菜单栏应用，显示每个 AI 编码服务的额度用了多少、各个窗口何时重置、
-大约花了多少钱。支持 21 个服务商，全部在你自己的 Mac 上读取和计算。无需注册账号，没有任何统计上报。
+大约花了多少钱。支持 35 个服务商，全部在你自己的 Mac 上读取和计算。无需注册账号，没有任何统计上报。
 
 [下载](https://github.com/QuotaBar/QuotaBar/releases/latest) ·
 [官网](https://quota.bar) ·
@@ -49,59 +49,41 @@ Gatekeeper 可以直接打开。
 <!-- changelog:start -->
 <!-- 由 Scripts/sync_changelog.py 从 CHANGELOG.md 生成，请勿手改。 -->
 
-最新版本 **0.6.8**（2026-11-29） · 开发中 **13** 项改动尚未发布 · [完整更新日志](CHANGELOG.md)
+最新版本 **0.6.8**（2026-11-29） · 开发中 **25** 项改动尚未发布 · [完整更新日志](CHANGELOG.md)
 
 <details open>
-<summary><b>2026-11-30</b> · 未发布 · 调整 3 · 修复 8</summary>
-
-**调整**
-
-- 菜单卡片、桌面卡片、用量页的数字颜色改为按「提醒」里设的警告线和紧急线变琥珀、变红，和刘海岛一致；关掉通知也照样变色。
-- 卡片、侧边栏圆环和刘海岛面板的套餐标签、刷新按钮、服务状态点统一成同一种样式；侧边栏的刷新按钮在后台读取时也会转圈。
-- 去掉设置和分享页里的大段说明文字，账号组的登录方法移到标题旁的「?」里。
-
-**修复**
-
-- 「Early resets」在两处分别叫「限额重置次数」和「限额重置额度」，统一为「限额重置次数」。
-- 「更多 Key」里为 Cline、Kilo、Trae、Zed 存的 Key，读到的却是本机登录的账号；切换 Key 的结果可能被后台读取覆盖。
-- Claude 续期检查有了 10 秒超时，不会再因为一次卡住而停住之后所有的续期。
-- 触控板惯性滚动不会再让刘海岛面板连翻两页。
-- iPhone 同步在上传过程中发起的强制同步会排队补上，不再丢失。
-- 本地 API 端口启动失败后会自动重试。
-- 单槽刘海条上按余额计费的服务商不再显示「—」；桌面卡片「剩余」模式下数字滚动方向正确。
-- MiniMax 请求里的中文等字符会正确转义。
-
-</details>
-
-<details>
-<summary><b>2026-11-29</b> · 未发布 · 调整 2</summary>
-
-**调整**
-
-- 刘海岛默认改为收起时只显示两侧的图标，鼠标移上去才展开百分比和重置时间；想一直显示数字，在设置 → 展示方式 → 刘海岛里关掉「只显示图标，悬停显示数字」。
-- 只显示图标时，沿轮廓转动的光只在鼠标移上去、两侧展开数字时出现，平时不再转；「光晕一直转」在这种模式下不可选。
-
-</details>
-
-<details>
-<summary><b>2026-11-29</b> · 0.6.8 · 新增 5 · 调整 1 · 修复 2</summary>
+<summary><b>2026-12-05</b> · 未发布 · 新增 1 · 修复 1</summary>
 
 **新增**
 
-- 刘海岛可以收起时只显示两侧的图标，鼠标移上去才在两侧展开百分比和重置时间：设置 → 刘海岛 →「只显示图标，悬停显示数字」。默认仍一直显示数字。
-- 刘海岛展开后的面板多了一种简洁样式：800pt 宽，服务商名字放在刘海两侧，左右两半用细线分开，图块和数字更大。在设置 → 刘海岛 →「面板样式」里选「简洁」，默认仍是经典样式。
-- 新增 12 个服务商，均标为「实验性」，等真实账号验证：Claude Platform（Claude Console 的 API 余额、各项额度和本月花费）、OpenAI API（组织余额；用 Admin Key 还能看花费、请求数和 token）、Trae 国内版、硅基流动、Cline、Kilo Code、Zed、Warp、JetBrains AI、Augment、Amp、Factory Droid。能自动读取本机登录的（Trae、Cline、Kilo、Zed、JetBrains、Augment、Amp、Droid）不用粘贴任何东西。
-- 按 Key 或 Cookie 读取的服务商可以存多个 Key（比如公司和个人各一个）：设置 → 服务商 →「更多 Key」里添加并命名。卡片箭头展开后列出每个 Key 的剩余额度，点「使用」就让卡片改读那个 Key。
-- 账号或 Key 有 4 个及以上时改为紧凑列表：正在使用的照常显示，其余每个一行，按剩余从少到多排，剩余不到 10% 标红、不到 50% 标黄，剩余最多的打星标；额度充足的超过一个时折叠成一行，点开再看。Codex 保存的多个账号也一样。
-
-**调整**
-
-- 刘海岛展开和收起的动画放慢：起步更柔和，约半秒到位；面板内容等外形基本张开后再淡入。
+- 花费卡片右上角新增「打印小票」：把今日、昨日或最近 30 天的花费打成一张小票，按 CLI 列出每一个模型的 Token 与金额、合计，以及各服务商每个额度窗口的用量，有多少印多少，窗口是一台小票打印机，小票从出纸口往下一行行吐出来；复制、保存或分享时会先把小票撕下来。小票顶部是 QuotaBar 标志，CLI 和服务商名称前印上黑白 logo，模型名用 OpenMono 字体；可以在打印机上填自己的昵称，印在小票的「顾客」一栏。小票印在带纹理的热敏纸上，底部有通往 quota.bar 的二维码。打印机上可以只打某一个 CLI；可以切换超市小票、餐厅账单，单打一个 CLI 时还有「飞往」它的登机牌和「正在放映」它的电影票；合计处可以盖一枚红色印章：自动按当天的数据挑（十亿俱乐部、额度榨干、凌晨三点的代码、雨露均沾……），也可以自己选 Token 吞金兽、人形 GPU、LGTM、你说得完全正确等称号章和梗章，或者不盖。点分享时小票撕下后会单独展示出来，随鼠标倾斜、带镭射光泽，下面一排是 X、微博、微信、Telegram、AirDrop、保存和更多。
 
 **修复**
 
-- 没装 Antigravity App、靠 agy 命令行读额度时，如果 Mac 要通过代理才能连上 Google，从程序坞打开的 QuotaBar 读额度会一直等到超时。现在会把 QuotaBar 里设置的代理，或 macOS 系统设置里的固定代理，交给 agy 使用。
-- 两块屏幕并排时，侧边栏如果贴在两屏交界的那条边上，鼠标每次在把手那个高度跨屏都会把它弹开。现在贴在交界边时，鼠标在把手上停住不动 1.5 秒才展开，划过或还在移动时不会弹出，直接点击把手则立即展开；贴在屏幕最外侧的边时仍是一碰就开。
+- Antigravity 卡片的 Gemini 重新显示每周限额：Google 的额度汇总不再返回 Gemini 组，之前 Gemini 只剩一行 5 小时用量、没有每周限额。现在没装 `agy` 时也会用 T3 Code 下载的 Antigravity CLI 读取；还没用过的组不再显示 1970 年的重置时间。
+
+</details>
+
+<details>
+<summary><b>2026-12-04</b> · 未发布 · 调整 1</summary>
+
+**调整**
+
+- Nous Portal 卡片里没有充值额度、结转额度或可用总额时不再显示这几行，不会出现一排 $0.00。
+
+</details>
+
+<details>
+<summary><b>2026-12-03</b> · 未发布 · 修复 2 · 调整 1</summary>
+
+**修复**
+
+- 只装了 Claude 桌面版、没有单独装 `claude` 命令时，Claude 登录过期后也能自动续期，不再一直提示「找不到 `claude`」、停在旧数据上。
+- 鼠标停在菜单栏图标上时，提示「点击查看用量，右键打开菜单」重新能显示了；之前每次移入、移出图标都会出错，提示一直没出来。
+
+**调整**
+
+- Antigravity 的套餐标签只写 Ultra、Pro，不再带「Google AI」，侧边栏里的标题不会被挤成省略号。
 
 </details>
 
@@ -130,10 +112,10 @@ Gatekeeper 可以直接打开。
 
 QuotaBar 用你已有的登录读取每个服务，显示你真正关心的信息：套餐、每个窗口用了多少、什么时候重置、以及估算花费——全部在本机读取和计算。
 
-- **已登录的 CLI 和应用会自动读取**，不用粘贴任何东西：Codex、Claude、Cursor、Grok、Antigravity、OpenCode Go、Kimi Code、z.ai（经 ZCode）、MiniMax（经 MiniMax Code）、Qoder、GitHub Copilot、Windsurf、Kiro、Trae 国内版、Cline、Kilo Code、Zed、JetBrains AI、Augment、Amp、Factory Droid。其中少数——Qoder 和 Grok Bot 的登录——用钥匙串里的密钥加密，macOS 会询问一次：点**允许访问钥匙串**并选「始终允许」即可。
-- **粘贴密钥或 Cookie**：没有本机登录的服务——DeepSeek、OpenRouter、Manus、千问、阿里云百炼、火山方舟、智谱 GLM、小米 MiMo、硅基流动、Warp、Claude Platform、OpenAI API。按 Key 或 Cookie 读取的服务商可以存多个（比如公司和个人各一个），在卡片上切换。
+- **已登录的 CLI 和应用会自动读取**，不用粘贴任何东西：Codex、Claude、Cursor、Grok、Antigravity、OpenCode Go、Kimi Code、z.ai（经 ZCode）、MiniMax（经 MiniMax Code）、Qoder、Qoder CN、GitHub Copilot、Windsurf、Kiro、Trae 国内版、Cline、Kilo Code、Zed、JetBrains AI、Augment、Amp、Factory Droid、火山方舟（经 `arkcli`）、Nous Portal（经 Hermes Agent）。其中一些登录保存在 macOS 钥匙串里——Claude Code、Cursor、Qoder、Zed、Grok Bot 和 Claude Console 的——macOS 会询问一次：点**允许访问钥匙串**并选「始终允许」即可。
+- **粘贴密钥或 Cookie**：按这种方式读取的服务——DeepSeek、OpenRouter、Manus、千问、阿里云百炼、智谱 GLM、小米 MiMo、硅基流动、Warp、Claude Platform、OpenAI API。按 Key 或 Cookie 读取的服务商可以存多个（比如公司和个人各一个），在卡片上切换。
 
-在「设置 → 服务商」开启 **Qoder CN**。QuotaBar 复用 `qodercn login` 的登录读取账号 Credits。卡片也会汇总本机当天有上报的输入和输出 Token，托管模型可能只提供 Credits。[Qoder CN 用量文档](https://docs.qoder.cn/cli/sdk/cost-usage)
+QuotaBar 复用 `qodercn login` 的登录读取 **Qoder CN** 的账号 Credits；在「设置 → 服务商」开启（全新安装时若该 CLI 已登录会自动开启）。卡片也会汇总本机当天有上报的输入和输出 Token，托管模型可能只提供 Credits。[Qoder CN 用量文档](https://docs.qoder.cn/cli/sdk/cost-usage)
 
 标注为*实验性*的服务按各家自己的控制台和命令行实现，尚未在真实账号上验证，设置里会标明。
 
@@ -153,8 +135,9 @@ QuotaBar 用你已有的登录读取每个服务，显示你真正关心的信�
 - `Esc` 关闭，`⌘R` 全部刷新，`⌘,` 打开设置。还可以设置全局快捷键，在任何地方打开面板。
 
 **刘海岛**：带刘海的 Mac 上，数字显示在刘海两侧。鼠标悬停展开，有额度、用量、总览三页，
-图表有五种样式。额度接近告警线时，光晕从蓝色渐变为琥珀色和红色；第一次越过告警线时，
-刘海岛会自动弹出。低功耗模式下只在有变化时发光。
+图表有四种样式。额度接近告警线时，光晕从蓝色渐变为琥珀色和红色；第一次越过告警线时，
+刘海岛会自动弹出。轮廓上的光只在读取、悬停或接近上限时转动；打开「光晕一直转」会一直转，
+约占一个核心的 8%。
 
 **屏幕边缘停靠条**：平时隐藏，鼠标移到屏幕边缘时出现。双击某个窗口（5 小时、每周、
 某个模型单独的额度），选择圆环显示哪一个。
@@ -164,6 +147,10 @@ QuotaBar 用你已有的登录读取每个服务，显示你真正关心的信�
 拖动可移动，双击打开面板，右键可更换样式、尺寸或服务商。
 
 接了两块屏幕时，可以选择刘海岛、停靠条和桌面卡片显示在哪块屏幕上。
+
+**iPhone**：QuotaBar iPhone 版（iOS 26+，App Store 免费）用卡片和桌面、锁屏小组件显示同样的额度。
+打开「设置 → iPhone → 把额度同步到 iPhone」；离开 Mac 的只有结果，端到端加密存放在你自己的 iCloud 里。
+如果手机登录的是另一个 iCloud 账号，也可以通过 Quota Run 配对。
 
 ## 节奏、提醒与花费
 
@@ -181,6 +168,8 @@ QuotaBar 用你已有的登录读取每个服务，显示你真正关心的信�
 - **分享卡片**：最近 7 天、30 天、3 个月、今年或全部时间的用量，按 API 价值或 token 数展示；
   超过 1000 美元变黑卡，超过 1 万美元变蓝卡。比例可选 4:5、1:1、9:16，
   可保存为 1080 像素 PNG 或直接复制。
+- **打印小票**：花费卡片可以把今日、昨日或最近 30 天的花费打成小票——按 CLI 列出每个模型、
+  合计和每个额度窗口——可选几种纸张样式和印章，也可以复制、保存或分享。
 - **服务状态**：读取各服务商官方状态页，按写代码相关的组件判断（例如 Claude Code、Codex CLI），
   设置里可以查看 30 天记录。
 
@@ -188,7 +177,8 @@ QuotaBar 用你已有的登录读取每个服务，显示你真正关心的信�
 
 自动型服务商复用命令行工具已有的登录会话，应用不会向你索要密码。手动填写的 token 保存在
 **macOS 登录钥匙串**中，不写入任何文件。偏好设置保存在 `~/.config/quotabar/config.json`
-（权限 `0600`），其中不含任何密钥。没有统计，也没有遥测。
+（权限 `0600`），其中不含任何密钥。没有统计，也没有遥测。开启 iPhone 同步后，离开 Mac 的只有额度结果——
+端到端加密存放在你自己的 iCloud 里，或为 Quota Run 加密——绝不含凭据。
 
 QuotaBar 只会连接这些地方：
 
@@ -220,8 +210,9 @@ curl http://127.0.0.1:6736/v1/spend    # 今日、昨日、30 天的花费和 to
 ## 首次使用
 
 1. 全新安装时，QuotaBar 只开启本机已登录工具对应的服务商，并在面板里用一张欢迎卡片告诉你开启了几个。
-2. 自动型服务商需要对应的命令行工具已登录（`codex`、`claude`、`grok`、`gh`），
-   或已安装对应应用（Antigravity、Cursor、Windsurf）。
+2. 自动型服务商读取对应工具已有的登录：命令行工具如 `codex`、`claude`、`grok`、`gh`、`kimi`、
+   `opencode`、`qodercn`、`cline`、`kilo`、`kiro-cli`、`arkcli`、`auggie` 或 `hermes`，
+   或应用如 Antigravity、Cursor、Windsurf、ZCode、MiniMax Code、Qoder、Trae 国内版、Zed、JetBrains。
 3. 手动型服务商：打开「设置 → 服务商」，按该行下方的说明粘贴 token，然后点**测试连接**，
    它会跳过所有缓存，直接向数据源请求。
 
@@ -230,16 +221,18 @@ curl http://127.0.0.1:6736/v1/spend    # 今日、昨日、30 天的花费和 to
 
 ## 构建与运行
 
-需要 macOS 14+ 和**完整的 Xcode 工具链**。只装 CommandLineTools 缺少 SwiftUI 宏插件，
-编译会在 `@State` 处失败。
+运行需要 macOS 14+；构建需要**带 macOS 26 SDK 的完整 Xcode 工具链**（Xcode 26 或更新）。
+只装 CommandLineTools 缺少 SwiftUI 宏插件，编译会在 `@State` 处失败。
 
 ```bash
-export DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer   # 或 Xcode-beta.app
 swift build && swift test
 UNIVERSAL=0 ./Scripts/package_app.sh   # 在当前目录生成 QuotaBar.app；去掉 UNIVERSAL=0 会同时构建 Intel 版
 open QuotaBar.app
 # 或一步打包、替换 /Applications/QuotaBar.app 并启动：
 UNIVERSAL=0 ./Scripts/install_local.sh
+# 开发时的快速循环：增量构建调试版并直接运行
+./Scripts/dev.sh
 ```
 
 这是一个菜单栏应用，没什么窗口可截图，可以离屏渲染各个界面，CI 会把前两条作为冒烟测试。
@@ -282,7 +275,10 @@ QUOTABAR_DOCK_TRACE=1 QUOTABAR_DOCK_SLIDE=2 ./QuotaBar.app/Contents/MacOS/QuotaB
 ```bash
 xcrun notarytool store-credentials QuotaBar \
   --apple-id you@example.com --team-id <YOUR_TEAM_ID>
+export NOTARY_PROFILE=QuotaBar   # package_app.sh 和 release.sh 默认用 GiantAccel
 ```
+
+脚本从 `NOTARY_PROFILE` 读取钥匙串配置名，所以存凭据时用同一个名字，并在构建或发布前 export。
 
 ### 发布新版本
 
@@ -298,7 +294,7 @@ xcrun notarytool store-credentials QuotaBar \
 ## 花费估算
 
 根据本地的 `~/.claude/projects/**/*.jsonl`、`~/.codex/sessions/**/rollout-*.jsonl`
-和 OpenCode 自己的数据库计算，价格来自按模型 ID 精确匹配的实时价目表。结果仅供参考，
+（以及归档后的 `.jsonl.zst`）和 OpenCode 自己的数据库计算，价格来自按模型 ID 精确匹配的实时价目表。结果仅供参考，
 **不是账单**：套餐内包含的用量、折扣，以及这些命令行工具之外发生的用量都统计不到。
 
 有两处很容易算错，已经用测试固定下来：Claude Code 会把同一条助手回复写进每个重放它的会话文件
@@ -307,10 +303,14 @@ xcrun notarytool store-credentials QuotaBar \
 
 ## 代码结构
 
+- `Sources/QuotaModel`：与 iPhone 版共用的额度数据、节奏、格式化和本地化。
 - `Sources/QuotaCore`：服务商协议、HTTP 工具、配置与钥匙串存储、凭据读取、花费估算与用量存档、
   价目表、状态页、更新器，每组服务商一个文件。
-- `Sources/QuotaBar`：应用本体，由 AppKit 状态栏项和面板承载 SwiftUI 界面，包括用量数据、
-  菜单栏图标、下拉面板、设置、刘海岛、停靠条、桌面卡片、分享卡片和本地接口。
+- `Sources/QuotaCloud` 和 `Sources/QuotaRelay`：把同一份额度数据送到 iPhone——经你自己的私有 iCloud
+  数据库，或为 Quota Run 加密后中转。
+- `Sources/QuotaBar`：Mac 应用本体，由 AppKit 状态栏项和面板承载 SwiftUI 界面，包括用量数据、
+  菜单栏图标、下拉面板、设置、刘海岛、停靠条、桌面卡片、分享卡片、小票和本地接口。
+- `iOS`：QuotaBar iPhone 版和小组件，用 `iOS/QuotaBar.xcodeproj` 链接同一个 Swift Package 构建。
 - `Tests/QuotaCoreTests`：解析样例、花费回归、配置迁移、更新校验。所有可测试的逻辑都在 QuotaCore 里。
 - 官网和 Quota Run 服务在单独的仓库里。
 

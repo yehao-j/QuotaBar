@@ -16,7 +16,7 @@
 [![License](https://img.shields.io/badge/license-MIT-black)](LICENSE)
 
 QuotaBar is a macOS menu-bar app that shows how much of each AI coding service's quota
-you have used, when each window resets, and roughly what it has cost — for twenty-one
+you have used, when each window resets, and roughly what it has cost — for thirty-five
 providers, read and worked out on your own Mac. No account, no telemetry.
 
 [Download](https://github.com/QuotaBar/QuotaBar/releases/latest) ·
@@ -50,59 +50,41 @@ English and Simplified Chinese and follows the system language unless you pick o
 <!-- changelog:start -->
 <!-- Generated from CHANGELOG.en.md by Scripts/sync_changelog.py. Do not edit by hand. -->
 
-Latest release **0.6.8** (2026-11-29) · **13** changes in development · [full changelog](CHANGELOG.en.md)
+Latest release **0.6.8** (2026-11-29) · **25** changes in development · [full changelog](CHANGELOG.en.md)
 
 <details open>
-<summary><b>2026-11-30</b> · Unreleased · 3 changed · 8 fixed</summary>
-
-**Changed**
-
-- Figures on the menu cards, the desktop cards and the usage page now turn amber and red at the warning and critical lines set under Alerts, as the notch island's do, with notifications on or off.
-- Plan chips, refresh buttons and service status dots look the same on the cards, the side dock rings and the island panel; the dock's refresh button now spins during a background read too.
-- Long explanations are gone from Settings and the share page; how to sign in for profiles moved behind the "?" beside the title.
-
-**Fixed**
-
-- "Early resets" had two Chinese names; both now read 「限额重置次数」.
-- Keys kept under More Keys for Cline, Kilo, Trae and Zed read the account signed in on this Mac instead; a background read could undo a key switch.
-- The Claude renewal check now times out after 10 seconds, so one stuck check no longer stalls every renewal after it.
-- A trackpad's momentum no longer turns the island panel two pages.
-- A forced iPhone sync started during an upload is queued instead of dropped.
-- The local API port retries after a failed start.
-- Balance providers on the single-slot notch strip no longer show "—"; desktop card figures roll the right way in Remaining mode.
-- Chinese and other non-ASCII characters in MiniMax requests are escaped properly.
-
-</details>
-
-<details>
-<summary><b>2026-11-29</b> · Unreleased · 2 changed</summary>
-
-**Changed**
-
-- The notch island now rests as just the marks either side of the notch by default, sliding the percentage and reset time out while the pointer is on it; to keep the figures on show, turn off "Icons only, figures on hover" under Settings → Presentation → Notch island.
-- With marks only, the light around the outline runs only while the pointer is on the island and the figures are out, and no longer at other times; "Light always running" is unavailable in this mode.
-
-</details>
-
-<details>
-<summary><b>2026-11-29</b> · 0.6.8 · 5 added · 1 changed · 2 fixed</summary>
+<summary><b>2026-12-05</b> · Unreleased · 1 added · 1 fixed</summary>
 
 **Added**
 
-- The notch island can rest as just the marks either side of the notch, sliding the percentage and reset time out while the pointer is on it: Settings → Notch island → "Icons only, figures on hover". Figures stay on show by default.
-- The open island has a second layout, Minimal: 800pt wide, providers named either side of the notch, the two halves split by a fine line, larger tiles and figures. Switch it under Settings → Notch island → Panel; Classic stays the default.
-- Twelve more providers, each marked Experimental until a live account confirms it: Claude Platform (the Claude Console's API balance, its grants and this month's spend), OpenAI API (the organization's balance; with an Admin key, spend, requests and tokens too), Trae CN, SiliconFlow, Cline, Kilo Code, Zed, Warp, JetBrains AI, Augment, Amp and Factory Droid. Those that can read a sign-in on this Mac (Trae, Cline, Kilo, Zed, JetBrains, Augment, Amp, Droid) need nothing pasted.
-- A provider read by key or cookie can keep several keys — a company key and a personal one: add and name them under Settings → Providers → More keys. The card's arrow lists what each has left, and Use has the card read that one.
-- Four accounts or keys and more become a compact list: the one in use as before, every other one a line, the closest to its limit first, red under 10% left and amber under 50%, a star on the one with the most left; more than one with plenty left fold into a line until clicked. Codex's kept accounts do the same.
-
-**Changed**
-
-- The island opens and closes more slowly: a softer start, settled in about half a second, with the panel's content fading in once the shape is mostly open.
+- "Print receipt" at the top right of the spend card: today's, yesterday's or the last 30 days' spend as a till receipt, itemizing every model under each CLI with its tokens and dollars, the totals, and every limit window of each provider, nothing folded away, fed down out of a receipt printer a line at a time, and torn off when copied, saved or shared. The QuotaBar mark heads it, each CLI and provider carries its logo in black, and model names are set in OpenMono; a nickname typed on the printer is printed as the customer. It prints on grainy thermal paper with a QR code to quota.bar at the foot. The printer can print one CLI on its own, as a market receipt or a bistro bill, or, for a single CLI, a boarding pass flying to it or a cinema ticket showing it; a red stamp across the totals is optional: picked from the figures (billion club, squeezed dry, 3 AM code, model hopper…) or chosen from titles and in-jokes such as Token Muncher, Human GPU, LGTM and You're Absolutely Right. Sharing tears the receipt off and holds it up on its own, tilting after the pointer with a foil sheen, over buttons for X, Weibo, WeChat, Telegram, AirDrop, saving and more.
 
 **Fixed**
 
-- Reading Antigravity through the agy command line, without the app installed, waited out its whole timeout when the Mac reaches Google only through a proxy and QuotaBar was opened from the Dock. agy is now handed the proxy set in QuotaBar, or the fixed one in macOS's settings.
-- With two displays side by side, a dock on the edge where they meet opened every time the pointer crossed between them at the handle's height. On that shared edge the handle now opens only after the pointer stands still on it for 1.5 seconds, so passing through or moving across it no longer opens it, and a click on the handle opens it at once; on an outer edge it still opens at a touch.
+- The Antigravity card shows the Gemini weekly limit again: Google's quota summary no longer returns the Gemini group, so Gemini was down to a single 5-hour row. Without `agy` installed, the Antigravity CLI that T3 Code downloads is now read too, and a group not used yet no longer shows a reset in 1970.
+
+</details>
+
+<details>
+<summary><b>2026-12-04</b> · Unreleased · 1 changed</summary>
+
+**Changed**
+
+- The Nous Portal card no longer shows top-up, rollover or total usable rows when they are empty, so there is no row of $0.00.
+
+</details>
+
+<details>
+<summary><b>2026-12-03</b> · Unreleased · 2 fixed · 1 changed</summary>
+
+**Fixed**
+
+- With only the Claude desktop app and no separate `claude` command installed, an expired Claude sign-in now renews on its own instead of staying on old figures with "could not find `claude`".
+- The hint over the menu-bar icon ("click for usage, right-click for the menu") shows again on hover; every move onto or off the icon used to raise an error and it never appeared.
+
+**Changed**
+
+- Antigravity's plan chip reads just Ultra or Pro, without "Google AI", so the side dock no longer cuts the title short.
 
 </details>
 
@@ -131,10 +113,10 @@ Latest release **0.6.8** (2026-11-29) · **13** changes in development · [full 
 
 QuotaBar reads each service from a sign-in you already have and shows what matters: the plan, how much of each window is used, when it resets, and the estimated spend — all read and worked out on your Mac.
 
-- **Signed-in CLIs and apps are read on their own**, with nothing to paste: Codex, Claude, Cursor, Grok, Antigravity, OpenCode Go, Kimi Code, z.ai (via ZCode), MiniMax (via MiniMax Code), Qoder, GitHub Copilot, Windsurf, Kiro, Trae CN, Cline, Kilo Code, Zed, JetBrains AI, Augment, Amp and Factory Droid. A few sign-ins — Qoder's and Grok Bot's — are encrypted with a key macOS asks about once; press **Allow keychain access** and choose Always Allow.
-- **Paste a key or cookie** for a service with no local sign-in: DeepSeek, OpenRouter, Manus, Qwen, Alibaba, Volcengine, Zhipu GLM, Xiaomi MiMo, SiliconFlow, Warp, Claude Platform and OpenAI API. A provider read by key or cookie can keep several — a company key and a personal one — and its card switches between them.
+- **Signed-in CLIs and apps are read on their own**, with nothing to paste: Codex, Claude, Cursor, Grok, Antigravity, OpenCode Go, Kimi Code, z.ai (via ZCode), MiniMax (via MiniMax Code), Qoder, Qoder CN, GitHub Copilot, Windsurf, Kiro, Trae CN, Cline, Kilo Code, Zed, JetBrains AI, Augment, Amp, Factory Droid, Volcengine Ark (via `arkcli`) and Nous Portal (via Hermes Agent). Some sign-ins live in the macOS keychain — Claude Code's, Cursor's, Qoder's, Zed's, Grok Bot's and the Claude Console's — so macOS asks once: press **Allow keychain access** and choose Always Allow.
+- **Paste a key or cookie** for a service read that way: DeepSeek, OpenRouter, Manus, Qwen, Alibaba Coding Plan, Zhipu GLM, Xiaomi MiMo, SiliconFlow, Warp, Claude Platform and OpenAI API. A provider read by key or cookie can keep several — a company key and a personal one — and its card switches between them.
 
-Enable **Qoder CN** in Settings → Providers. QuotaBar reuses the `qodercn login` session to read account Credits. The card also shows input and output tokens reported by local sessions today. Hosted models may report only Credits. [Qoder CN usage documentation](https://docs.qoder.cn/en/cli/sdk/cost-usage)
+Qoder CN reuses the `qodercn login` session to read account Credits; turn it on under Settings → Providers (a fresh install turns it on when the CLI is signed in). The card also shows input and output tokens reported by local sessions today. Hosted models may report only Credits. [Qoder CN usage documentation](https://docs.qoder.cn/en/cli/sdk/cost-usage)
 
 Services marked *experimental* are built from the providers' own consoles and CLIs and not yet checked against a live account; Settings labels them.
 
@@ -158,9 +140,10 @@ Services marked *experimental* are built from the providers' own consoles and CL
   it from anywhere.
 
 **Notch island** — on notched Macs the figures sit either side of the notch. Hover to open
-three pages (limits, usage, overview) with five chart styles. A soft glow turns amber and
+three pages (limits, usage, overview) with four chart styles. A soft glow turns amber and
 red as a limit nears, and the island peeks out on its own the first time one crosses the
-warning line. A low-power mode glows only when something happens.
+warning line. The light runs while a read is in flight, on hover and near a limit; *Light
+always running* keeps it on, at about 8% of a core.
 
 **Edge dock** — hides until the pointer reaches the screen edge. Double-click a window
 (5-hour, weekly, a model's own) to choose what its ring shows.
@@ -171,6 +154,11 @@ limit, and the classic list, each in small, medium or large. Drag to move, doubl
 for the panel, right-click to change style, size or provider.
 
 With two screens, choose which one the island, dock and cards appear on.
+
+**iPhone** — QuotaBar for iPhone (iOS 26+, free on the App Store) shows the same readings
+as cards and home- and lock-screen widgets. Turn on Settings → iPhone → *Send readings to
+iPhone*; only results leave the Mac, end-to-end encrypted in your private iCloud. A phone
+on another iCloud account can pair through Quota Run instead.
 
 ## Pace, alerts and spend
 
@@ -191,6 +179,9 @@ With two screens, choose which one the island, dock and cards appear on.
 - **Share card.** Your last 7 days, 30 days, 3 months, year or all time, by API value or
   tokens; the card turns black past $1,000 and blue past $10,000. 4:5, 1:1 or 9:16, saved
   as a 1080-pixel PNG or copied.
+- **Print receipt.** The spend card prints today's, yesterday's or 30 days' spend as a till
+  receipt — every model under each CLI, the totals and every limit window — with a few paper
+  styles, an optional stamp, and copy, save or share.
 - **Service status.** The providers' own status pages, judged by the coding components —
   Claude Code, the Codex CLI — with 30 days of history in Settings.
 
@@ -199,7 +190,9 @@ With two screens, choose which one the island, dock and cards appear on.
 Automatic providers reuse the session your CLI already created — the app never asks for a
 password. Manually entered tokens go to the **macOS login keychain**, never to a file.
 Preferences live in `~/.config/quotabar/config.json` (mode `0600`) and contain no
-secrets. There is no analytics and no telemetry.
+secrets. There is no analytics and no telemetry. With iPhone sync on, only the readings
+leave the Mac — end-to-end encrypted in your private iCloud, or sealed for Quota Run —
+never a credential.
 
 QuotaBar connects only to:
 
@@ -233,8 +226,10 @@ No credentials, no account names. From a terminal, the same limits without the a
 
 1. On a fresh install QuotaBar turns on only the providers whose tools it finds signed in
    on this Mac, and a welcome card in the panel says how many.
-2. Automatic providers need the matching CLI signed in (`codex`, `claude`, `grok`,
-   `gh`) or the app installed (Antigravity, Cursor, Windsurf).
+2. Automatic providers need the sign-in their tool already keeps — a CLI such as
+   `codex`, `claude`, `grok`, `gh`, `kimi`, `opencode`, `qodercn`, `cline`, `kilo`,
+   `kiro-cli`, `arkcli`, `auggie` or `hermes`, or an app such as Antigravity, Cursor,
+   Windsurf, ZCode, MiniMax Code, Qoder, Trae CN, Zed or JetBrains.
 3. Manual providers: open Settings → **Providers**, paste the token described under the
    row, then **Test connection** — it bypasses every cache and asks the source directly.
 
@@ -245,16 +240,19 @@ from the file.
 
 ## Build & run
 
-Requires macOS 14+ and a **full Xcode toolchain** — CommandLineTools alone lacks the
-SwiftUI macro plugin, so the build fails on `@State`.
+Requires macOS 14+ to run, and a **full Xcode toolchain with the macOS 26 SDK** (Xcode 26
+or newer) to build — CommandLineTools alone lacks the SwiftUI macro plugin, so the build
+fails on `@State`.
 
 ```bash
-export DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer   # or Xcode-beta.app
 swift build && swift test
-UNIVERSAL=0 ./Scripts/package_app.sh   # QuotaBar.app in place; drop UNIVERSAL=0 for Intel too
+UNIVERSAL=0 ./Scripts/package_app.sh   # QuotaBar.app in place; without UNIVERSAL=0, Intel too
 open QuotaBar.app
 # Or build, replace /Applications/QuotaBar.app, and launch in one step:
 UNIVERSAL=0 ./Scripts/install_local.sh
+# Fast loop while developing: incremental debug build, then run the binary
+./Scripts/dev.sh
 ```
 
 The app is a menu-bar agent, so there is little to screenshot. Render the surfaces
@@ -300,7 +298,11 @@ Store a notarization credential once (needs an
 ```bash
 xcrun notarytool store-credentials QuotaBar \
   --apple-id you@example.com --team-id <YOUR_TEAM_ID>
+export NOTARY_PROFILE=QuotaBar   # package_app.sh and release.sh default to GiantAccel
 ```
+
+The scripts read the profile name from `NOTARY_PROFILE`, so export it to the name you
+stored before building or releasing.
 
 ### Cutting a release
 
@@ -317,7 +319,8 @@ only from a download signed by this app's developer and notarized by Apple.
 ## Spend estimates
 
 Computed locally from `~/.claude/projects/**/*.jsonl`,
-`~/.codex/sessions/**/rollout-*.jsonl` and OpenCode's own database, priced from a live
+`~/.codex/sessions/**/rollout-*.jsonl` (and archived `.jsonl.zst`) and OpenCode's own
+database, priced from a live
 catalog that matches exact model ids. They are an estimate for orientation, **not a
 bill** — they cannot see plan-included usage, discounts, or anything that happened
 outside these CLIs.
@@ -329,12 +332,18 @@ same assistant turn into every session file that replays it (deduplicated on
 
 ## Architecture
 
+- `Sources/QuotaModel` — the readings, pace, formatting and localisation shared with the
+  iPhone app.
 - `Sources/QuotaCore` — provider protocol, HTTP helpers, config and keychain store,
   credential readers, cost estimator and usage archive, pricing catalog, status pages,
   updater, one file per provider group.
-- `Sources/QuotaBar` — the app: an AppKit status item and panels hosting SwiftUI — usage
+- `Sources/QuotaCloud` and `Sources/QuotaRelay` — the same readings to the iPhone through
+  the owner's private iCloud database, or sealed for Quota Run.
+- `Sources/QuotaBar` — the Mac app: an AppKit status item and panels hosting SwiftUI — usage
   store, menu-bar glyph, panel, settings, notch island, edge dock, desktop cards, share
-  card, local API.
+  card, receipt, local API.
+- `iOS` — QuotaBar for iPhone and its widgets, built from `iOS/QuotaBar.xcodeproj` against
+  the same package.
 - `Tests/QuotaCoreTests` — parser fixtures, cost regressions, config migration, updater
   verification. Everything testable lives in QuotaCore.
 - The website and the Quota Run service live in separate repositories.
