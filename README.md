@@ -253,6 +253,8 @@ export DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer
 swift build && swift test
 UNIVERSAL=0 ./Scripts/package_app.sh   # QuotaBar.app in place; drop UNIVERSAL=0 for Intel too
 open QuotaBar.app
+# Or build, replace /Applications/QuotaBar.app, and launch in one step:
+UNIVERSAL=0 ./Scripts/install_local.sh
 ```
 
 The app is a menu-bar agent, so there is little to screenshot. Render the surfaces

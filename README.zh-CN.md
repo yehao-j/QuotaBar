@@ -238,6 +238,8 @@ export DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer
 swift build && swift test
 UNIVERSAL=0 ./Scripts/package_app.sh   # 在当前目录生成 QuotaBar.app；去掉 UNIVERSAL=0 会同时构建 Intel 版
 open QuotaBar.app
+# 或一步打包、替换 /Applications/QuotaBar.app 并启动：
+UNIVERSAL=0 ./Scripts/install_local.sh
 ```
 
 这是一个菜单栏应用，没什么窗口可截图，可以离屏渲染各个界面，CI 会把前两条作为冒烟测试。
