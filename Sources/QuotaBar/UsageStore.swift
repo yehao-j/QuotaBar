@@ -323,8 +323,9 @@ final class UsageStore: ObservableObject {
         applyArchive(UsageArchiveStore.shared.current)
         prepareNotifications()
         refreshConfigured()
-        checkForUpdate()
-        startUpdatePolling()
+        // Keep update checks manual only.
+        // checkForUpdate()
+        // startUpdatePolling()
         startAutoRefresh()
         startClock()
         startSystemObservers()
