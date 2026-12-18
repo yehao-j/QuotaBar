@@ -975,7 +975,30 @@ public struct ResetCredit: Sendable, Equatable, Codable {
     }
 }
 
+/// The current ChatGPT billing period. A renewal is not a loss of access.
+public struct CodexSubscription: Sendable, Equatable {
+    public let activeUntil: Date
+    public let willRenew: Bool?
+
+    public init(activeUntil: Date, willRenew: Bool?) {
+        self.activeUntil = activeUntil
+        self.willRenew = willRenew
+    }
+
+    public func countdown(now: Date = .now) -> String? {
+        guard activeUntil > now else { return nil }
+        let left = QuotaFormat.countdown(to: activeUntil, from: now)
+        switch willRenew {
+        case true: return L10n.t("Renews in \(left)", "\(left)后续费")
+        case false: return L10n.t("Expires in \(left)", "\(left)后到期")
+        case nil: return L10n.t("Period ends in \(left)", "本期还剩 \(left)")
+        }
+    }
+}
+
 public struct UsageSnapshot: Sendable {
+    /// For the live Mac card only. Excluded from cached and synced readings.
+    public var codexSubscription: CodexSubscription?
     public var planName: String?
     public var account: String?
     public var windows: [UsageWindow]

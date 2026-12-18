@@ -628,6 +628,27 @@ enum Snapshot {
                     .background(Color(white: 0.06))
                     .environment(\.colorScheme, .dark),
                 to: url, name: "panel-card-codex-reserve-\(suffix)", backing: Color(white: 0.06))
+            let plusJSON = """
+            {"email":"you@example.com","plan_type":"plus","rate_limit":{
+              "primary_window":{"used_percent":38,"limit_window_seconds":18000,"reset_after_seconds":7600},
+              "secondary_window":{"used_percent":42,"limit_window_seconds":604800,"reset_after_seconds":404000}}}
+            """
+            if var plus = try? CodexProvider.parse(Data(plusJSON.utf8)) {
+                plus.codexSubscription = CodexSubscription(
+                    activeUntil: Date().addingTimeInterval(10 * 86_400 + 19 * 3600 + 60), willRenew: true)
+                let store = UsageStore.preview(enabled: [.codex], states: [.codex: .loaded(plus)])
+                store.experience.expandedCards = []
+                store.serviceStatus[.codex] = ServiceStatus(
+                    level: .operational, description: "",
+                    pageURL: URL(string: "https://status.openai.com")!, checkedAt: Date())
+                render(
+                    ProviderCardView(store: store, id: .codex)
+                        .frame(width: 352)
+                        .padding(10)
+                        .background(Color.black)
+                        .environment(\.colorScheme, .dark),
+                    to: url, name: "panel-card-codex-plus-\(suffix)", backing: .black)
+            }
             // What the accounts were given — credits and resets — waiting
             // under the arrow, folded and opened.
             for expanded in [false, true] {

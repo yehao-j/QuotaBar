@@ -47,6 +47,8 @@ public struct CodexProvider: QuotaProvider {
         let url = URL(string: "https://chatgpt.com/backend-api/wham/usage")!
         let response = try await HTTP.get(url, headers: headers).requireOK()
         var snapshot = try parse(response.data, fallbackAccount: auth.accountId)
+        let plan = snapshot.planName
+        async let subscription = CodexSubscriptions.shared.read(plan: plan, account: auth.accountId, headers: sent)
         // The usage reply only counts the resets the account was given; what
         // they are, when each runs out and how many came in all is one list
         // away. A failure there costs those, not the reading (issue #3).
@@ -85,6 +87,7 @@ public struct CodexProvider: QuotaProvider {
             if let grants { apply(grants, to: &snapshot.windows[index]) }
         }
         if let window = await apiCredit { snapshot.windows.append(window) }
+        snapshot.codexSubscription = await subscription
         return snapshot
     }
 

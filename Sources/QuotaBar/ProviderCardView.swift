@@ -59,6 +59,18 @@ struct ProviderCardView: View {
                     PlanChips(labels: snapshot?.chipLabels ?? [], help: snapshot?.sourceLabel.map { source in
                         [source, snapshot?.editionLabel].compactMap { $0 }.joined(separator: " · ")
                     } ?? "")
+                    if !forExport, !store.isPrivacyMasked, let subscription = snapshot?.codexSubscription,
+                       let countdown = subscription.countdown() {
+                        let date = QuotaFormat.exactTime(subscription.activeUntil, clock: store.experience.clockStyle)
+                        ViewThatFits(in: .horizontal) {
+                            Text(countdown).fixedSize()
+                            Image(systemName: "calendar").accessibilityLabel(countdown)
+                        }
+                        .font(.system(size: 10, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(ink.opacity(0.6))
+                        .help("\(countdown) · \(date)")
+                    }
                 }
                 Spacer(minLength: 6)
                 // What runs out under the arrow shows with the card folded.
